@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>setWebView — Editor Visual Interativo & Publicador</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: {
+              950: '#09090b',
+              900: '#111216',
+              850: '#16181f',
+              800: '#1e2029',
+              750: '#272a35',
+              700: '#323644',
+            },
+            brand: {
+              500: '#6366f1',
+              600: '#4f46e5',
+              400: '#818cf8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    input, textarea, select { user-select: text; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #111216; }
+    ::-webkit-scrollbar-thumb { background: #2e3240; border-radius: 9999px; }
+
+    .workspace-dots {
+      background-color: #09090b;
+      background-image: radial-gradient(#272a35 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .canvas-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .resize-handle {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: #ffffff;
+      border: 2px solid #6366f1;
+      border-radius: 9999px;
+      z-index: 40;
+    }
+    .rh-nw { top: -5px; left: -5px; cursor: nwse-resize; }
+    .rh-ne { top: -5px; right: -5px; cursor: nesw-resize; }
+    .rh-sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+    .rh-se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+    .rh-e  { top: calc(50% - 5px); right: -5px; cursor: ew-resize; }
+    .rh-w  { top: calc(50% - 5px); left: -5px; cursor: ew-resize; }
+    .rh-n  { top: -5px; left: calc(50% - 5px); cursor: ns-resize; }
+    .rh-s  { bottom: -5px; left: calc(50% - 5px); cursor: ns-resize; }
+
+    @keyframes swFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes swSlideUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes swSlideDown { from { opacity: 0; transform: translateY(-28px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes swScaleUp { from { opacity: 0; transform: scale(0.84); } to { opacity: 1; transform: scale(1); } }
+    @keyframes swBounce { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-16px); } 70% { transform: translateY(-6px); } }
+    @keyframes swPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    @keyframes swShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+    .anim-fadeIn { animation: swFadeIn var(--d, 0.6s) ease-out both; }
+    .anim-slideUp { animation: swSlideUp var(--d, 0.6s) cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .anim-slideDown { animation: swSlideDown var(--d, 0.6s) cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .anim-scaleUp { animation: swScaleUp var(--d, 0.5s) cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .anim-bounce { animation: swBounce var(--d, 0.8s) ease both; }
+    .anim-pulse { animation: swPulse var(--d, 1.4s) infinite ease-in-out; }
+    .anim-shake { animation: swShake var(--d, 0.45s) ease-in-out both; }
+  </style>
+</head>
+<body class="bg-surface-950 text-zinc-100 font-sans h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- Input de arquivo oculto para upload real de imagens -->
+  <input type="file" id="hidden-image-input" accept="image/*" multiple class="hidden" />
+
+  <!-- ========================================================= -->
+  <!-- BARRA SUPERIOR DE NAVEGAÇÃO (TOPBAR)                      -->
+  <!-- ========================================================= -->
+  <header class="h-14 bg-surface-900 border-b border-surface-800 px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-30">
+    <!-- Logo & Nome do Projeto -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-brand-500/20 shrink-0">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <div class="flex flex-col min-w-0">
+        <div class="flex items-center gap-1.5">
+          <span class="font-extrabold tracking-tight text-sm text-white">setWebView</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-brand-500/20 text-brand-400 font-mono font-semibold">PRO</span>
+        </div>
+        <input id="project-name-input" type="text" value="Meu Site Interativo"
+          class="bg-transparent text-xs text-zinc-400 hover:text-zinc-200 focus:text-white focus:outline-none truncate max-w-[140px] sm:max-w-[200px]" />
+      </div>
+    </div>
+
+    <!-- Controles Centrais: Dispositivo + Undo/Redo/Grade -->
+    <div class="hidden md:flex items-center gap-2 bg-surface-850 p-1 rounded-xl border border-surface-800">
+      <button data-viewport="1100" class="vp-btn active px-2.5 py-1 rounded-lg text-xs font-medium bg-brand-600 text-white transition">
+        🖥️ Desktop
+      </button>
+      <button data-viewport="768" class="vp-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">
+        📱 Tablet
+      </button>
+      <button data-viewport="390" class="vp-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">
+        📲 Mobile
+      </button>
+      <div class="w-px h-4 bg-surface-750 mx-1"></div>
+      <button id="btn-undo" title="Desfazer (Ctrl+Z)" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-surface-800 transition text-xs">↩️</button>
+      <button id="btn-redo" title="Refazer (Ctrl+Y / Ctrl+Shift+Z)" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-surface-800 transition text-xs">↪️</button>
+      <button id="btn-toggle-grid" title="Alternar Grade Magnética" class="px-2 py-1 rounded-lg text-xs text-brand-400 bg-brand-500/10 hover:bg-brand-500/20 transition font-mono">#</button>
+    </div>
+
+    <!-- Ações Direitas: Testar & Publicar -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-preview-mode" class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-750 border border-surface-700 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 transition">
+        <span>▶</span>
+        <span>Testar Site</span>
+      </button>
+      <button id="btn-publish" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-500 hover:from-brand-500 hover:to-indigo-400 text-xs font-bold text-white shadow-lg shadow-brand-600/25 flex items-center gap-1.5 transition">
+        <span>🚀</span>
+        <span>Publicar Site</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- CORPO PRINCIPAL DO EDITOR                                 -->
+  <!-- ========================================================= -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- BARRA LATERAL ESQUERDA (ABAS) -->
+    <aside class="w-72 sm:w-80 bg-surface-900 border-r border-surface-800 flex flex-col shrink-0 z-20">
+      <div class="grid grid-cols-4 border-b border-surface-800 bg-surface-950/40 p-1 gap-1 text-[11px] font-semibold">
+        <button data-tab="elements" class="side-tab active py-2 rounded-lg bg-surface-800 text-white transition">➕ Blocos</button>
+        <button data-tab="layers" class="side-tab py-2 rounded-lg text-zinc-400 hover:text-white transition">📚 Camadas</button>
+        <button data-tab="pages" class="side-tab py-2 rounded-lg text-zinc-400 hover:text-white transition">📄 Páginas</button>
+        <button data-tab="logic" class="side-tab py-2 rounded-lg text-zinc-400 hover:text-amber-300 transition">⚡ Lógica</button>
+      </div>
+
+      <!-- TAB 1: BLOCOS & UPLOAD DE IMAGENS -->
+      <div id="tab-elements" class="tab-panel p-4 overflow-y-auto space-y-5 flex-1">
+        <div>
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2.5">Elementos de Interface</h3>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button data-add="heading" class="add-el-btn p-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-surface-750 text-left transition flex flex-col gap-1">
+              <span class="text-base">🔤</span>
+              <span class="font-semibold text-zinc-200">Título</span>
+            </button>
+            <button data-add="text" class="add-el-btn p-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-surface-750 text-left transition flex flex-col gap-1">
+              <span class="text-base">📝</span>
+              <span class="font-semibold text-zinc-200">Parágrafo</span>
+            </button>
+            <button data-add="button" class="add-el-btn p-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-surface-750 text-left transition flex flex-col gap-1">
+              <span class="text-base">🔘</span>
+              <span class="font-semibold text-zinc-200">Botão</span>
+            </button>
+            <button data-add="card" class="add-el-btn p-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-surface-750 text-left transition flex flex-col gap-1">
+              <span class="text-base">🃏</span>
+              <span class="font-semibold text-zinc-200">Cartão / Box</span>
+            </button>
+            <button data-add="navbar" class="add-el-btn p-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-surface-750 text-left transition flex flex-col gap-1">
+              <span class="text-base">🧭</span>
+              <span class="font-semibold text-zinc-200">Barra Topo</span>
+            </button>
+            <button data-add="input" class="add-el-btn p-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-surface-750 text-left transition flex flex-col gap-1">
+              <span class="text-base">⌨️</span>
+              <span class="font-semibold text-zinc-200">Campo Texto</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- UPLOAD REAL DE IMAGENS -->
+        <div class="pt-3 border-t border-surface-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Imagens do Computador</h3>
+            <span class="text-[10px] text-zinc-500">Sem links!</span>
+          </div>
+          <button id="btn-upload-image" class="w-full py-3 px-3 rounded-xl border-2 border-dashed border-brand-500/40 hover:border-brand-400 bg-brand-500/10 hover:bg-brand-500/15 text-xs font-semibold text-brand-300 flex flex-col items-center justify-center gap-1 transition">
+            <span class="text-lg">🖼️</span>
+            <span>Escolher Imagem do Dispositivo</span>
+            <span class="text-[10px] text-zinc-400 font-normal">Ou arraste / cole (Ctrl+V) no canvas</span>
+          </button>
+          <div id="uploaded-images-gallery" class="grid grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CAMADAS (LAYERS) -->
+      <div id="tab-layers" class="tab-panel hidden p-4 overflow-y-auto space-y-3 flex-1">
+        <div class="flex items-center justify-between">
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Camadas da Página</h3>
+          <span class="text-[10px] text-zinc-500">Ordem Z-Index</span>
+        </div>
+        <div id="layers-list" class="space-y-1.5"></div>
+      </div>
+
+      <!-- TAB 3: PÁGINAS -->
+      <div id="tab-pages" class="tab-panel hidden p-4 overflow-y-auto space-y-3 flex-1">
+        <div class="flex items-center justify-between">
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Páginas do Site</h3>
+          <button id="btn-add-page" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white transition">
+            + Nova Página
+          </button>
+        </div>
+        <div id="pages-list" class="space-y-2"></div>
+      </div>
+
+      <!-- TAB 4: MOTOR DE LÓGICA, TECLAS, ESPERA E ANIMAÇÕES -->
+      <div id="tab-logic" class="tab-panel hidden p-4 overflow-y-auto space-y-4 flex-1">
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-200 leading-relaxed">
+          Crie regras avançadas com qualquer tecla, combinações (<code class="font-mono">Ctrl+K</code>) e tempo de espera (Delay).
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-surface-850 border border-surface-750 space-y-3 text-xs">
+          <h4 class="font-bold text-white flex items-center gap-1.5">
+            <span>⚡</span> Criar Nova Regra
+          </h4>
+
+          <!-- Gatilho -->
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-zinc-300">1. Quando acontecer:</label>
+            <select id="rule-trigger-type" class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none">
+              <option value="keydown">⌨️ Pressionar Tecla ou Combinação</option>
+              <option value="click">🖱️ Clicar em um Elemento</option>
+              <option value="hover">✨ Passar o Mouse (Hover)</option>
+              <option value="pageload">🚀 Ao Abrir Esta Página</option>
+            </select>
+          </div>
+
+          <!-- Gravador Visual de Teclas / Combinações -->
+          <div id="rule-key-wrapper" class="space-y-1.5">
+            <label class="text-[11px] text-zinc-400">Clique abaixo e aperte a tecla ou atalho:</label>
+            <div class="flex gap-1.5">
+              <div id="key-recorder-box" tabindex="0"
+                class="flex-1 min-h-[38px] bg-surface-950 border-2 border-surface-700 focus:border-brand-500 rounded-lg px-2.5 py-1.5 flex items-center flex-wrap gap-1 cursor-pointer outline-none transition">
+                <span class="text-zinc-500 text-[11px]">Clique para gravar tecla...</span>
+              </div>
+              <button id="btn-clear-recorded-key" type="button" title="Limpar Tecla" class="px-2.5 rounded-lg bg-surface-800 hover:bg-surface-750 text-zinc-300 text-xs">✕</button>
+            </div>
+            <input id="rule-key-value" type="hidden" value="Space" />
+            <div class="flex flex-wrap gap-1 pt-0.5">
+              <button type="button" data-preset-key="Space" class="preset-key-btn px-2 py-0.5 rounded bg-surface-800 hover:bg-surface-750 text-[10px] font-mono text-zinc-300">Space</button>
+              <button type="button" data-preset-key="Enter" class="preset-key-btn px-2 py-0.5 rounded bg-surface-800 hover:bg-surface-750 text-[10px] font-mono text-zinc-300">Enter</button>
+              <button type="button" data-preset-key="Escape" class="preset-key-btn px-2 py-0.5 rounded bg-surface-800 hover:bg-surface-750 text-[10px] font-mono text-zinc-300">Esc</button>
+              <button type="button" data-preset-key="ArrowRight" class="preset-key-btn px-2 py-0.5 rounded bg-surface-800 hover:bg-surface-750 text-[10px] font-mono text-zinc-300">→</button>
+              <button type="button" data-preset-key="ArrowLeft" class="preset-key-btn px-2 py-0.5 rounded bg-surface-800 hover:bg-surface-750 text-[10px] font-mono text-zinc-300">←</button>
+              <button type="button" data-preset-key="Ctrl+K" class="preset-key-btn px-2 py-0.5 rounded bg-surface-800 hover:bg-surface-750 text-[10px] font-mono text-cyan-300">Ctrl+K</button>
+            </div>
+          </div>
+
+          <div id="rule-target-el-wrapper" class="hidden space-y-1">
+            <label class="text-[11px] text-zinc-400">Elemento Alvo do Gatilho:</label>
+            <select id="rule-trigger-el" class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none"></select>
+          </div>
+
+          <!-- Espera / Delay -->
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-zinc-300">2. Esperar Tempo (Delay em ms):</label>
+            <div class="flex items-center gap-2">
+              <input id="rule-delay-ms" type="number" min="0" step="100" value="0"
+                class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 font-mono text-cyan-300 outline-none" />
+              <span class="text-[11px] text-zinc-400 shrink-0">ms</span>
+            </div>
+          </div>
+
+          <!-- Ação -->
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-zinc-300">3. Executar Ação:</label>
+            <select id="rule-action-type" class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none">
+              <option value="navigate">📄 Abrir Página Específica</option>
+              <option value="nextPage">➡️ Ir para Próxima Página</option>
+              <option value="prevPage">⬅️ Voltar para Página Anterior</option>
+              <option value="animate">🎬 Animar um Bloco</option>
+              <option value="toggleVisibility">👁️ Mostrar / Ocultar Bloco</option>
+              <option value="changeText">✏️ Alterar Texto de Bloco</option>
+              <option value="changeColor">🎨 Alterar Cor de Fundo</option>
+              <option value="setVar">🔢 Alterar Variável ({{contador}})</option>
+              <option value="toast">💬 Mostrar Notificação Toast</option>
+              <option value="externalUrl">🌐 Abrir Link Externo</option>
+            </select>
+          </div>
+
+          <div id="action-param-page" class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Página de Destino:</label>
+            <select id="rule-action-page" class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none"></select>
+          </div>
+
+          <div id="action-param-element" class="hidden space-y-1">
+            <label class="text-[11px] text-zinc-400">Bloco Alvo da Ação:</label>
+            <select id="rule-action-el" class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none"></select>
+          </div>
+
+          <div id="action-param-anim" class="hidden space-y-1">
+            <label class="text-[11px] text-zinc-400">Animação:</label>
+            <select id="rule-action-anim" class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none">
+              <option value="bounce">Saltar (Bounce)</option>
+              <option value="scaleUp">Zoom Suave (Scale Up)</option>
+              <option value="slideUp">Deslizar para Cima</option>
+              <option value="shake">Tremer (Shake)</option>
+              <option value="pulse">Pulsar (Pulse)</option>
+              <option value="fadeIn">Aparecer (Fade In)</option>
+            </select>
+          </div>
+
+          <div id="action-param-text" class="hidden space-y-1">
+            <label class="text-[11px] text-zinc-400">Novo Texto (use {{contador}}):</label>
+            <input id="rule-action-text" type="text" value="Pontos: {{contador}}"
+              class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none" />
+          </div>
+
+          <div id="action-param-color" class="hidden space-y-1">
+            <label class="text-[11px] text-zinc-400">Nova Cor:</label>
+            <input id="rule-action-color" type="color" value="#10b981"
+              class="w-full h-8 bg-surface-950 border border-surface-700 rounded-lg cursor-pointer" />
+          </div>
+
+          <div id="action-param-var" class="hidden space-y-1">
+            <label class="text-[11px] text-zinc-400">Operação em {{contador}}:</label>
+            <select id="rule-action-var-op" class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none">
+              <option value="+1">Somar +1</option>
+              <option value="-1">Subtrair -1</option>
+              <option value="+10">Somar +10</option>
+              <option value="0">Zerar (0)</option>
+            </select>
+          </div>
+
+          <div id="action-param-toast" class="hidden space-y-1">
+            <label class="text-[11px] text-zinc-400">Mensagem da Notificação:</label>
+            <input id="rule-action-toast" type="text" value="Ação executada!"
+              class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none" />
+          </div>
+
+          <div id="action-param-url" class="hidden space-y-1">
+            <label class="text-[11px] text-zinc-400">URL Externa:</label>
+            <input id="rule-action-url" type="text" placeholder="https://..."
+              class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none" />
+          </div>
+
+          <button id="btn-save-rule" class="w-full py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold transition shadow">
+            + Adicionar Regra
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Regras Ativas Nesta Página</h4>
+          <div id="active-rules-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ÁREA CENTRAL DO CANVAS -->
+    <main id="workspace-area" class="flex-1 workspace-dots overflow-auto flex flex-col items-center p-6 sm:p-10 relative">
+      <!-- Barra de info do Canvas + Seletor Rápido de Páginas e Dispositivo -->
+      <div class="mb-3 flex flex-wrap items-center justify-center gap-2 text-[11px] text-zinc-400 bg-surface-900/95 border border-surface-800 px-3 py-1.5 rounded-full shadow">
+        <div class="flex items-center gap-1.5">
+          <span class="text-zinc-500">📄 Editando:</span>
+          <select id="quick-page-switcher" class="bg-surface-850 border border-surface-700 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white outline-none cursor-pointer"></select>
+          <button id="quick-add-page-btn" title="Criar Nova Página" class="w-5 h-5 rounded-full bg-brand-600 hover:bg-brand-500 text-white font-bold flex items-center justify-center text-xs">+</button>
+        </div>
+        <span>•</span>
+        <span id="canvas-vp-badge" class="px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-300 font-semibold">Layout 🖥️ Desktop</span>
+        <span>•</span>
+        <span id="canvas-dim-indicator" class="font-mono">1100 × 680px</span>
+      </div>
+
+      <!-- Prancheta (Canvas Editável) -->
+      <div id="design-canvas" class="relative bg-surface-950 shadow-2xl shadow-black/70 border border-surface-700 rounded-lg overflow-hidden shrink-0 transition-all duration-200 canvas-grid-bg" style="width: 1100px; height: 680px;">
+        <!-- Elementos são renderizados aqui -->
+      </div>
+    </main>
+
+    <!-- INSPETOR DE PROPRIEDADES DIREITO -->
+    <aside class="w-64 sm:w-72 bg-surface-900 border-l border-surface-800 p-4 overflow-y-auto shrink-0 z-10 space-y-5">
+      <!-- Propriedades da Página (quando nada está selecionado) -->
+      <div id="inspector-page" class="space-y-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Propriedades da Página</h2>
+        <div class="space-y-1">
+          <label class="text-[11px] text-zinc-400">Nome da Página</label>
+          <input id="insp-page-name" type="text" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-[11px] text-zinc-400">Cor de Fundo</label>
+          <div class="flex gap-2">
+            <input id="insp-page-bg" type="color" class="w-10 h-8 bg-surface-850 border border-surface-750 rounded-lg cursor-pointer" />
+            <input id="insp-page-bg-hex" type="text" class="flex-1 bg-surface-850 border border-surface-750 rounded-lg px-2.5 py-1 text-xs font-mono text-zinc-200 outline-none" />
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[11px] text-zinc-400">Altura da Página (<span id="insp-page-vp-label">🖥️ Desktop</span>)</label>
+          <input id="insp-page-height" type="number" min="400" max="4000" step="20" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white outline-none" />
+        </div>
+        <button id="btn-sync-vp-layout" class="w-full py-2 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-surface-700 text-[11px] font-medium text-cyan-300 transition">
+          🔄 Reorganizar Blocos para Este Dispositivo
+        </button>
+      </div>
+
+      <!-- Propriedades do Elemento Selecionado -->
+      <div id="inspector-element" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-brand-400">Editar Bloco</h2>
+            <p id="insp-el-vp-hint" class="text-[10px] text-cyan-400 font-mono">Editando: Desktop</p>
+          </div>
+          <button id="btn-delete-selected" title="Excluir Bloco" class="px-2 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-400 text-xs transition">
+            🗑️ Excluir
+          </button>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-[11px] text-zinc-400">Nome na Camada</label>
+          <input id="insp-el-name" type="text" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none" />
+        </div>
+
+        <div id="insp-text-group" class="space-y-1">
+          <label class="text-[11px] text-zinc-400">Conteúdo do Texto</label>
+          <textarea id="insp-el-text" rows="2" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none resize-none"></textarea>
+        </div>
+
+        <!-- AÇÃO RÁPIDA AO CLICAR NO BOTÃO / BLOCO -->
+        <div class="p-3 rounded-xl bg-brand-500/10 border border-brand-500/30 space-y-2">
+          <label class="text-[11px] font-bold text-brand-300 flex items-center gap-1">
+            <span>⚡ Ação ao Clicar neste Bloco</span>
+          </label>
+          <select id="insp-quick-click-action" class="w-full bg-surface-950 border border-surface-700 rounded-lg px-2 py-1.5 text-xs text-white outline-none">
+            <option value="none">Nenhuma ação ao clicar</option>
+            <option value="nextPage">➡️ Ir para Próxima Página</option>
+            <option value="prevPage">⬅️ Voltar Página Anterior</option>
+            <option value="navigate">📄 Ir para Página Específica...</option>
+            <option value="toast">💬 Mostrar Mensagem Toast</option>
+            <option value="setVar">🔢 Somar +1 no {{contador}}</option>
+            <option value="animate">🎬 Animar este Bloco (Saltar)</option>
+            <option value="externalUrl">🌐 Abrir Link Externo (URL)</option>
+          </select>
+
+          <select id="insp-quick-click-page" class="hidden w-full bg-surface-950 border border-surface-700 rounded-lg px-2 py-1.5 text-xs text-cyan-300 outline-none"></select>
+          <input id="insp-quick-click-value" type="text" placeholder="Digite a mensagem ou https://..." class="hidden w-full bg-surface-950 border border-surface-700 rounded-lg px-2 py-1.5 text-xs text-white outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Posição X</label>
+            <input id="insp-el-x" type="number" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2 py-1 text-xs font-mono text-white outline-none" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Posição Y</label>
+            <input id="insp-el-y" type="number" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2 py-1 text-xs font-mono text-white outline-none" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Largura</label>
+            <input id="insp-el-w" type="number" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2 py-1 text-xs font-mono text-white outline-none" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Altura</label>
+            <input id="insp-el-h" type="number" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2 py-1 text-xs font-mono text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Fundo</label>
+            <input id="insp-el-bg" type="color" class="w-full h-8 bg-surface-850 border border-surface-750 rounded-lg cursor-pointer" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Cor Texto</label>
+            <input id="insp-el-color" type="color" class="w-full h-8 bg-surface-850 border border-surface-750 rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Fonte (px)</label>
+            <input id="insp-el-fontsize" type="number" min="8" max="140" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2 py-1 text-xs font-mono text-white outline-none" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] text-zinc-400">Arredondar</label>
+            <input id="insp-el-radius" type="number" min="0" max="200" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2 py-1 text-xs font-mono text-white outline-none" />
+          </div>
+        </div>
+
+        <button id="btn-copy-el-to-all-vp" class="w-full py-1.5 px-2.5 rounded-lg bg-surface-850 hover:bg-surface-800 border border-surface-700 text-[11px] text-zinc-300 transition">
+          📐 Aplicar Tamanho/Posição a Todos Dispositivos
+        </button>
+
+        <div class="space-y-1">
+          <label class="text-[11px] text-zinc-400">Animação de Entrada</label>
+          <select id="insp-el-anim" class="w-full bg-surface-850 border border-surface-750 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+            <option value="none">Nenhuma</option>
+            <option value="fadeIn">Fade In (Suave)</option>
+            <option value="slideUp">Slide Up (Subir)</option>
+            <option value="slideDown">Slide Down (Descer)</option>
+            <option value="scaleUp">Scale Up (Zoom)</option>
+            <option value="bounce">Bounce (Saltar)</option>
+            <option value="pulse">Pulse (Contínuo)</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MENU DE CONTEXTO (BOTÃO DIREITO) -->
+  <div id="context-menu" class="hidden fixed z-50 w-48 bg-surface-900 border border-surface-700 rounded-xl shadow-2xl p-1.5 text-xs space-y-1">
+    <button data-ctx="duplicate" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-surface-800 text-zinc-200 flex justify-between">
+      <span>Duplicar</span><span class="text-zinc-500 font-mono">Ctrl+D</span>
+    </button>
+    <button data-ctx="copy" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-surface-800 text-zinc-200 flex justify-between">
+      <span>Copiar</span><span class="text-zinc-500 font-mono">Ctrl+C</span>
+    </button>
+    <button data-ctx="front" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-surface-800 text-zinc-200">
+      Trazer para Frente
+    </button>
+    <button data-ctx="back" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-surface-800 text-zinc-200">
+      Enviar para Trás
+    </button>
+    <div class="border-t border-surface-800 my-1"></div>
+    <button data-ctx="delete" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-red-500/20 text-red-400 flex justify-between">
+      <span>Excluir</span><span class="text-red-400/60 font-mono">Del</span>
+    </button>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODO TESTE / PREVIEW AO VIVO (100% LIMPO)                 -->
+  <!-- ========================================================= -->
+  <div id="runtime-overlay" class="hidden fixed inset-0 bg-surface-950 z-50 flex flex-col">
+    <div class="h-12 bg-surface-900/95 border-b border-surface-800 px-4 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">● TESTANDO SITE</span>
+        <span id="runtime-route-pill" class="text-xs font-mono text-zinc-400 bg-surface-950 px-2.5 py-1 rounded-lg border border-surface-800"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-runtime-restart" class="px-3 py-1 rounded-lg bg-surface-800 hover:bg-surface-750 text-xs font-medium text-zinc-200 transition">
+          ↻ Reiniciar
+        </button>
+        <button id="btn-exit-runtime" class="px-3.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white transition">
+          ✕ Voltar ao Editor
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-auto flex justify-center p-4 sm:p-8 bg-black/90">
+      <div id="runtime-canvas" class="relative shadow-2xl overflow-hidden shrink-0 rounded-lg"></div>
+    </div>
+
+    <div id="runtime-toast-box" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL DE PUBLICAÇÃO BLOB DIRETO                           -->
+  <!-- ========================================================= -->
+  <div id="publish-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-surface-900 border border-surface-700 rounded-2xl shadow-2xl p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg">🌐</div>
+          <div>
+            <h3 class="text-base font-bold text-white">Site Publicado no Blob!</h3>
+            <p class="text-xs text-zinc-400">Link direto pronto para abrir ou compartilhar nesta sessão.</p>
+          </div>
+        </div>
+        <button id="btn-close-publish" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-surface-800">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-xs font-semibold text-zinc-300">Link Blob do Seu Site:</label>
+        <div class="flex gap-2">
+          <input id="published-link-input" type="text" readonly
+            class="flex-1 bg-surface-950 border border-surface-700 rounded-xl px-3 py-2 text-xs font-mono text-emerald-400 outline-none" />
+          <button id="btn-copy-link" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white transition shrink-0">
+            Copiar Link
+          </button>
+        </div>
+        <p id="published-route-preview" class="text-[11px] font-mono text-zinc-500 truncate"></p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <button id="btn-open-published-now" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition flex items-center justify-center gap-1.5">
+          <span>↗</span> Abrir Link Blob Agora
+        </button>
+        <button id="btn-download-html" class="py-2.5 px-4 rounded-xl bg-surface-800 hover:bg-surface-750 border border-surface-700 text-xs font-semibold text-zinc-200 transition flex items-center justify-center gap-1.5">
+          <span>⬇️</span> Baixar Arquivo .HTML
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast do Editor -->
+  <div id="editor-toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-surface-800 border border-surface-700 text-xs font-medium text-white shadow-xl"></div>
+
+  <!-- ========================================================= -->
+  <!-- MOTOR JAVASCRIPT DO SETWEBVIEW                            -->
+  <!-- ========================================================= -->
+  <script>
+    (function () {
+      const uid = (p = 'id') => `${p}_${Math.random().toString(36).slice(2, 9)}`;
+
+      function randomRouteToken(len = 11) {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+        let out = '';
+        for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      const initialPageId = uid('pg');
+      const secondPageId = uid('pg');
+      const heroBtnId = uid('el');
+      const heroTitleId = uid('el');
+
+      const state = {
+        projectName: 'Meu Site Interativo',
+        viewportMode: 'desktop', // 'desktop' | 'tablet' | 'mobile'
+        viewportWidth: 1100,
+        showGrid: true,
+        selectedId: null,
+        clipboard: null,
+        uploadedImages: [],
+        variables: { contador: 0, usuario: 'Visitante' },
+        currentPageId: initialPageId,
+        pages: [
+          {
+            id: initialPageId,
+            routeSlug: randomRouteToken(11),
+            name: 'Página Inicial',
+            bgColor: '#09090b',
+            height: 680,
+            heights: { desktop: 680, tablet: 740, mobile: 780 },
+            elements: [
+              {
+                id: uid('el'),
+                name: 'Barra Superior',
+                type: 'navbar',
+                x: 40, y: 24, w: 1020, h: 64,
+                layouts: {
+                  desktop: { x: 40, y: 24, w: 1020, h: 64, fontSize: 15 },
+                  tablet: { x: 24, y: 20, w: 720, h: 60, fontSize: 14 },
+                  mobile: { x: 16, y: 16, w: 358, h: 54, fontSize: 12 }
+                },
+                text: 'setWebView  •  Início   Recursos   Contato',
+                bgColor: '#14161d', color: '#f4f4f5',
+                fontSize: 15, fontWeight: '600', textAlign: 'left',
+                borderRadius: 16, zIndex: 10, animName: 'slideDown', animDur: 0.5,
+                visible: true, locked: false
+              },
+              {
+                id: heroTitleId,
+                name: 'Título Principal',
+                type: 'heading',
+                x: 150, y: 150, w: 800, h: 110,
+                layouts: {
+                  desktop: { x: 150, y: 150, w: 800, h: 110, fontSize: 42 },
+                  tablet: { x: 64, y: 140, w: 640, h: 110, fontSize: 34 },
+                  mobile: { x: 20, y: 110, w: 350, h: 120, fontSize: 25 }
+                },
+                text: 'Crie Sites Interativos com Teclas, Animações e Lógica',
+                bgColor: 'transparent', color: '#ffffff',
+                fontSize: 42, fontWeight: '800', textAlign: 'center',
+                borderRadius: 12, zIndex: 5, animName: 'slideUp', animDur: 0.6,
+                visible: true, locked: false
+              },
+              {
+                id: uid('el'),
+                name: 'Subtítulo',
+                type: 'text',
+                x: 230, y: 275, w: 640, h: 60,
+                layouts: {
+                  desktop: { x: 230, y: 275, w: 640, h: 60, fontSize: 17 },
+                  tablet: { x: 94, y: 265, w: 580, h: 70, fontSize: 16 },
+                  mobile: { x: 24, y: 245, w: 342, h: 90, fontSize: 14 }
+                },
+                text: 'Aperte ESPAÇO no modo Testar ou clique no botão abaixo para navegar para a próxima página!',
+                bgColor: 'transparent', color: '#a1a1aa',
+                fontSize: 17, fontWeight: '400', textAlign: 'center',
+                borderRadius: 8, zIndex: 5, animName: 'fadeIn', animDur: 0.8,
+                visible: true, locked: false
+              },
+              {
+                id: heroBtnId,
+                name: 'Botão Explorar',
+                type: 'button',
+                x: 430, y: 370, w: 240, h: 54,
+                layouts: {
+                  desktop: { x: 430, y: 370, w: 240, h: 54, fontSize: 16 },
+                  tablet: { x: 264, y: 365, w: 240, h: 54, fontSize: 16 },
+                  mobile: { x: 65, y: 365, w: 260, h: 54, fontSize: 15 }
+                },
+                text: 'Próxima Página →',
+                bgColor: '#4f46e5', color: '#ffffff',
+                fontSize: 16, fontWeight: '700', textAlign: 'center',
+                borderRadius: 14, zIndex: 8, animName: 'scaleUp', animDur: 0.6,
+                visible: true, locked: false
+              }
+            ],
+            rules: [
+              {
+                id: uid('rl'),
+                triggerType: 'click',
+                triggerTarget: heroBtnId,
+                triggerKey: '',
+                delayMs: 0,
+                actionType: 'nextPage'
+              },
+              {
+                id: uid('rl'),
+                triggerType: 'keydown',
+                triggerTarget: '',
+                triggerKey: 'Space',
+                delayMs: 0,
+                actionType: 'nextPage'
+              }
+            ]
+          },
+          {
+            id: secondPageId,
+            routeSlug: randomRouteToken(11),
+            name: 'Página 2',
+            bgColor: '#0f1015',
+            height: 680,
+            heights: { desktop: 680, tablet: 740, mobile: 780 },
+            elements: [
+              {
+                id: uid('el'),
+                name: 'Título Pág 2',
+                type: 'heading',
+                x: 200, y: 180, w: 700, h: 90,
+                layouts: {
+                  desktop: { x: 200, y: 180, w: 700, h: 90, fontSize: 40 },
+                  tablet: { x: 84, y: 170, w: 600, h: 95, fontSize: 32 },
+                  mobile: { x: 20, y: 150, w: 350, h: 110, fontSize: 24 }
+                },
+                text: 'Você chegou na Página 2! 🎉',
+                bgColor: 'transparent', color: '#34d399',
+                fontSize: 40, fontWeight: '800', textAlign: 'center',
+                borderRadius: 12, zIndex: 5, animName: 'scaleUp', animDur: 0.5,
+                visible: true, locked: false
+              },
+              {
+                id: uid('el'),
+                name: 'Dica Voltar',
+                type: 'text',
+                x: 250, y: 285, w: 600, h: 50,
+                layouts: {
+                  desktop: { x: 250, y: 285, w: 600, h: 50, fontSize: 18 },
+                  tablet: { x: 114, y: 280, w: 540, h: 60, fontSize: 16 },
+                  mobile: { x: 25, y: 275, w: 340, h: 75, fontSize: 14 }
+                },
+                text: 'Edite esta página livremente ou aperte ESC para voltar.',
+                bgColor: 'transparent', color: '#d4d4d8',
+                fontSize: 18, fontWeight: '500', textAlign: 'center',
+                borderRadius: 8, zIndex: 5, animName: 'fadeIn', animDur: 0.7,
+                visible: true, locked: false
+              }
+            ],
+            rules: [
+              {
+                id: uid('rl'),
+                triggerType: 'keydown',
+                triggerTarget: '',
+                triggerKey: 'Escape',
+                delayMs: 0,
+                actionType: 'prevPage'
+              }
+            ]
+          }
+        ]
+      };
+
+      const VP_CONFIG = {
+        desktop: { width: 1100, label: '🖥️ Desktop' },
+        tablet: { width: 768, label: '📱 Tablet' },
+        mobile: { width: 390, label: '📲 Mobile' }
+      };
+
+      function getElLayout(el, vpMode = state.viewportMode) {
+        if (!el.layouts) {
+          el.layouts = {
+            desktop: { x: el.x, y: el.y, w: el.w, h: el.h, fontSize: el.fontSize || 16 },
+            tablet: {
+              x: Math.round(el.x * 0.7),
+              y: el.y,
+              w: Math.min(720, Math.max(80, Math.round(el.w * 0.72))),
+              h: el.h,
+              fontSize: Math.max(12, Math.round((el.fontSize || 16) * 0.88))
+            },
+            mobile: {
+              x: Math.min(24, Math.round(el.x * 0.25)),
+              y: el.y,
+              w: Math.min(350, Math.max(80, Math.round(el.w * 0.45))),
+              h: el.h,
+              fontSize: Math.max(12, Math.round((el.fontSize || 16) * 0.76))
+            }
+          };
+        }
+        if (!el.layouts[vpMode]) {
+          el.layouts[vpMode] = { ...el.layouts.desktop };
+        }
+        return el.layouts[vpMode];
+      }
+
+      function getPageHeight(page, vpMode = state.viewportMode) {
+        if (!page.heights) {
+          page.heights = { desktop: page.height || 680, tablet: page.height || 740, mobile: page.height || 780 };
+        }
+        return page.heights[vpMode] || page.height || 680;
+      }
+
+      const history = { past: [], future: [] };
+      let activeBlobUrl = null;
+
+      function pushHistory() {
+        history.past.push(JSON.stringify({ pages: state.pages, currentPageId: state.currentPageId }));
+        if (history.past.length > 40) history.past.shift();
+        history.future = [];
+      }
+
+      function undo() {
+        if (!history.past.length) return showEditorToast('Nada para desfazer');
+        history.future.push(JSON.stringify({ pages: state.pages, currentPageId: state.currentPageId }));
+        const prev = JSON.parse(history.past.pop());
+        state.pages = prev.pages;
+        state.currentPageId = prev.currentPageId;
+        state.selectedId = null;
+        renderAll();
+        showEditorToast('Desfeito (Ctrl+Z)');
+      }
+
+      function redo() {
+        if (!history.future.length) return showEditorToast('Nada para refazer');
+        history.past.push(JSON.stringify({ pages: state.pages, currentPageId: state.currentPageId }));
+        const next = JSON.parse(history.future.pop());
+        state.pages = next.pages;
+        state.currentPageId = next.currentPageId;
+        state.selectedId = null;
+        renderAll();
+        showEditorToast('Refeito (Ctrl+Y)');
+      }
+
+      function getCurrentPage() {
+        return state.pages.find(p => p.id === state.currentPageId) || state.pages[0];
+      }
+
+      function getSelectedElement() {
+        return getCurrentPage().elements.find(e => e.id === state.selectedId) || null;
+      }
+
+      function showEditorToast(msg) {
+        const t = document.getElementById('editor-toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.add('hidden'), 2400);
+      }
+
+      // ---------------------------------------------------------
+      // RENDERIZAÇÃO DO CANVAS
+      // ---------------------------------------------------------
+      const designCanvas = document.getElementById('design-canvas');
+
+      function renderCanvas() {
+        const page = getCurrentPage();
+        const curHeight = getPageHeight(page);
+        designCanvas.style.width = `${state.viewportWidth}px`;
+        designCanvas.style.height = `${curHeight}px`;
+        designCanvas.style.backgroundColor = page.bgColor;
+        designCanvas.classList.toggle('canvas-grid-bg', state.showGrid);
+
+        const quickSwitcher = document.getElementById('quick-page-switcher');
+        if (quickSwitcher) {
+          quickSwitcher.innerHTML = state.pages.map(p =>
+            `<option value="${p.id}" ${p.id === page.id ? 'selected' : ''}>${p.name}</option>`
+          ).join('');
+        }
+        const vpBadge = document.getElementById('canvas-vp-badge');
+        if (vpBadge) vpBadge.textContent = `Layout ${VP_CONFIG[state.viewportMode].label}`;
+        document.getElementById('canvas-dim-indicator').textContent = `${state.viewportWidth} × ${curHeight}px`;
+
+        designCanvas.innerHTML = '';
+
+        page.elements.forEach(el => {
+          if (el.visible === false) return;
+
+          const lay = getElLayout(el);
+          const node = document.createElement('div');
+          node.dataset.elId = el.id;
+          const isSelected = el.id === state.selectedId;
+
+          Object.assign(node.style, {
+            position: 'absolute',
+            left: `${lay.x}px`,
+            top: `${lay.y}px`,
+            width: `${lay.w}px`,
+            height: `${lay.h}px`,
+            backgroundColor: el.bgColor,
+            color: el.color,
+            fontSize: `${lay.fontSize}px`,
+            fontWeight: el.fontWeight || '500',
+            textAlign: el.textAlign || 'center',
+            borderRadius: `${el.borderRadius}px`,
+            zIndex: el.zIndex || 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: el.textAlign === 'left' ? 'flex-start' : el.textAlign === 'right' ? 'flex-end' : 'center',
+            padding: el.type === 'image' ? '0' : '8px 14px',
+            cursor: el.locked ? 'not-allowed' : 'move',
+            outline: isSelected ? '2px solid #6366f1' : '1px dashed transparent',
+            boxShadow: isSelected ? '0 0 0 4px rgba(99,102,241,0.2)' : 'none'
+          });
+
+          if (el.type === 'card' || el.type === 'navbar') {
+            node.style.border = '1px solid rgba(255,255,255,0.1)';
+          }
+
+          if (el.type === 'image') {
+            const img = document.createElement('img');
+            img.src = el.src;
+            img.draggable = false;
+            img.style.cssText = `width:100%;height:100%;object-fit:cover;border-radius:${el.borderRadius}px;pointer-events:none;`;
+            node.appendChild(img);
+          } else {
+            const span = document.createElement('div');
+            span.className = 'w-full break-words pointer-events-none';
+            span.textContent = el.text || '';
+            node.appendChild(span);
+          }
+
+          if (isSelected && !el.locked) {
+            ['nw', 'ne', 'sw', 'se', 'e', 'w', 'n', 's'].forEach(dir => {
+              const handle = document.createElement('div');
+              handle.className = `resize-handle rh-${dir}`;
+              handle.dataset.resizeDir = dir;
+              node.appendChild(handle);
+            });
+          }
+
+          node.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            hideContextMenu();
+
+            state.selectedId = el.id;
+            renderCanvas();
+            renderInspector();
+            renderLayersUI();
+
+            if (el.locked) return;
+
+            const activeLay = getElLayout(el);
+            const resizeDir = e.target.dataset.resizeDir;
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const origX = activeLay.x;
+            const origY = activeLay.y;
+            const origW = activeLay.w;
+            const origH = activeLay.h;
+            let moved = false;
+
+            const onMove = (ev) => {
+              const dx = ev.clientX - startX;
+              const dy = ev.clientY - startY;
+              if (!moved && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+                pushHistory();
+                moved = true;
+              }
+              if (!moved) return;
+
+              const snap = state.showGrid ? 10 : 1;
+              const snapVal = (v) => Math.round(v / snap) * snap;
+
+              if (resizeDir) {
+                if (resizeDir.includes('e')) activeLay.w = Math.max(24, snapVal(origW + dx));
+                if (resizeDir.includes('s')) activeLay.h = Math.max(24, snapVal(origH + dy));
+                if (resizeDir.includes('w')) {
+                  const nw = Math.max(24, snapVal(origW - dx));
+                  activeLay.x = origX + (origW - nw);
+                  activeLay.w = nw;
+                }
+                if (resizeDir.includes('n')) {
+                  const nh = Math.max(24, snapVal(origH - dy));
+                  activeLay.y = origY + (origH - nh);
+                  activeLay.h = nh;
+                }
+              } else {
+                activeLay.x = snapVal(origX + dx);
+                activeLay.y = snapVal(origY + dy);
+              }
+              if (state.viewportMode === 'desktop') {
+                el.x = activeLay.x; el.y = activeLay.y; el.w = activeLay.w; el.h = activeLay.h;
+              }
+              renderCanvas();
+              renderInspector();
+            };
+
+            const onUp = () => {
+              window.removeEventListener('mousemove', onMove);
+              window.removeEventListener('mouseup', onUp);
+            };
+
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+          });
+
+          node.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            if (el.type === 'image' || el.locked) return;
+            const input = document.createElement('textarea');
+            input.value = el.text || '';
+            input.style.cssText = `position:absolute;inset:0;width:100%;height:100%;background:#09090b;color:#fff;font-size:${lay.fontSize}px;font-weight:${el.fontWeight};text-align:${el.textAlign};border:2px solid #6366f1;border-radius:${el.borderRadius}px;padding:8px;outline:none;z-index:60;resize:none;`;
+            node.appendChild(input);
+            input.focus();
+            input.select();
+
+            const commit = () => {
+              pushHistory();
+              el.text = input.value;
+              renderCanvas();
+              renderInspector();
+            };
+            input.addEventListener('blur', commit);
+            input.addEventListener('keydown', (ke) => {
+              if (ke.key === 'Enter' && !ke.shiftKey) {
+                ke.preventDefault();
+                input.blur();
+              }
+            });
+          });
+
+          node.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            state.selectedId = el.id;
+            renderCanvas();
+            renderInspector();
+            renderLayersUI();
+            showContextMenu(e.clientX, e.clientY);
+          });
+
+          designCanvas.appendChild(node);
+        });
+      }
+
+      designCanvas.addEventListener('mousedown', (e) => {
+        if (e.target === designCanvas) {
+          state.selectedId = null;
+          hideContextMenu();
+          renderCanvas();
+          renderInspector();
+          renderLayersUI();
+        }
+      });
+
+      // ---------------------------------------------------------
+      // ADICIONAR BLOCOS & UPLOAD REAL DE IMAGENS
+      // ---------------------------------------------------------
+      function addElement(type, extra = {}) {
+        pushHistory();
+        const page = getCurrentPage();
+        const presets = {
+          heading: { name: 'Título', w: 460, h: 70, text: 'Novo Título Incrível', bgColor: 'transparent', color: '#ffffff', fontSize: 34, fontWeight: '800', borderRadius: 8 },
+          text: { name: 'Parágrafo', w: 420, h: 64, text: 'Clique duas vezes para editar este parágrafo de texto.', bgColor: 'transparent', color: '#a1a1aa', fontSize: 16, fontWeight: '400', borderRadius: 8 },
+          button: { name: 'Botão', w: 210, h: 48, text: 'Clique Aqui', bgColor: '#4f46e5', color: '#ffffff', fontSize: 15, fontWeight: '700', borderRadius: 12 },
+          card: { name: 'Cartão', w: 300, h: 200, text: 'Cartão Interativo', bgColor: '#16181f', color: '#e4e4e7', fontSize: 16, fontWeight: '600', borderRadius: 18 },
+          navbar: { name: 'Barra Topo', w: 960, h: 60, text: 'MinhaMarca   •   Início   Sobre   Contato', bgColor: '#16181f', color: '#f4f4f5', fontSize: 14, fontWeight: '600', borderRadius: 14 },
+          input: { name: 'Campo Texto', w: 280, h: 46, text: 'Digite algo...', bgColor: '#16181f', color: '#d4d4d8', fontSize: 14, fontWeight: '400', borderRadius: 10 },
+          image: { name: 'Imagem', w: 320, h: 220, text: '', bgColor: '#16181f', color: '#ffffff', fontSize: 14, borderRadius: 16 }
+        };
+
+        const base = presets[type] || presets.card;
+        const dx = 120 + (page.elements.length * 18) % 240;
+        const dy = 120 + (page.elements.length * 18) % 200;
+        const newEl = {
+          id: uid('el'),
+          type,
+          x: dx,
+          y: dy,
+          textAlign: 'center',
+          zIndex: page.elements.length + 1,
+          animName: 'none',
+          animDur: 0.6,
+          visible: true,
+          locked: false,
+          ...base,
+          ...extra
+        };
+        newEl.layouts = {
+          desktop: { x: newEl.x, y: newEl.y, w: newEl.w, h: newEl.h, fontSize: newEl.fontSize },
+          tablet: {
+            x: Math.min(720 - Math.min(680, newEl.w), Math.round(newEl.x * 0.65)),
+            y: newEl.y,
+            w: Math.min(680, newEl.w),
+            h: newEl.h,
+            fontSize: Math.max(12, Math.round(newEl.fontSize * 0.9))
+          },
+          mobile: {
+            x: 20,
+            y: newEl.y,
+            w: Math.min(350, newEl.w),
+            h: newEl.h,
+            fontSize: Math.max(12, Math.round(newEl.fontSize * 0.78))
+          }
+        };
+
+        page.elements.push(newEl);
+        state.selectedId = newEl.id;
+        renderAll();
+      }
+
+      document.querySelectorAll('.add-el-btn').forEach(btn => {
+        btn.addEventListener('click', () => addElement(btn.dataset.add));
+      });
+
+      const hiddenImgInput = document.getElementById('hidden-image-input');
+      document.getElementById('btn-upload-image').addEventListener('click', () => hiddenImgInput.click());
+
+      function handleImageFiles(fileList) {
+        Array.from(fileList).forEach(file => {
+          if (!file.type.startsWith('image/')) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const dataUrl = ev.target.result;
+            const cleanName = file.name.replace(/\.[^/.]+$/, '');
+            state.uploadedImages.unshift({ id: uid('img'), name: cleanName, src: dataUrl });
+            renderImageGallery();
+            addElement('image', { name: cleanName, src: dataUrl });
+            showEditorToast(`Imagem "${cleanName}" adicionada!`);
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      hiddenImgInput.addEventListener('change', (e) => {
+        if (e.target.files.length) handleImageFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      designCanvas.addEventListener('dragover', (e) => e.preventDefault());
+      designCanvas.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files.length) {
+          handleImageFiles(e.dataTransfer.files);
+        }
+      });
+
+      function renderImageGallery() {
+        const gal = document.getElementById('uploaded-images-gallery');
+        gal.innerHTML = '';
+        state.uploadedImages.forEach(item => {
+          const thumb = document.createElement('button');
+          thumb.type = 'button';
+          thumb.title = `Inserir ${item.name}`;
+          thumb.className = 'aspect-square rounded-lg overflow-hidden border border-surface-700 hover:border-brand-500 transition bg-surface-950';
+          thumb.innerHTML = `<img src="${item.src}" class="w-full h-full object-cover" />`;
+          thumb.addEventListener('click', () => addElement('image', { name: item.name, src: item.src }));
+          gal.appendChild(thumb);
+        });
+      }
+
+      // ---------------------------------------------------------
+      // PAINEL DE CAMADAS (LAYERS)
+      // ---------------------------------------------------------
+      function renderLayersUI() {
+        const list = document.getElementById('layers-list');
+        const page = getCurrentPage();
+        const sorted = [...page.elements].sort((a, b) => (b.zIndex || 1) - (a.zIndex || 1));
+
+        list.innerHTML = '';
+        if (!sorted.length) {
+          list.innerHTML = `<p class="text-xs text-zinc-500 text-center py-6">Nenhum bloco nesta página.</p>`;
+          return;
+        }
+
+        sorted.forEach(el => {
+          const isSel = el.id === state.selectedId;
+          const row = document.createElement('div');
+          row.className = `flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition ${
+            isSel ? 'bg-brand-500/15 border-brand-500/50 text-white' : 'bg-surface-850 border-surface-800 text-zinc-300 hover:border-surface-700'
+          }`;
+
+          const icon = el.type === 'image' ? '🖼️' : el.type === 'button' ? '🔘' : el.type === 'heading' ? '🔤' : '📦';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span>${icon}</span>
+              <span class="truncate font-medium">${el.name || el.type}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-act="up" title="Subir Camada" class="p-1 rounded hover:bg-surface-700 text-[10px]">▲</button>
+              <button data-act="down" title="Descer Camada" class="p-1 rounded hover:bg-surface-700 text-[10px]">▼</button>
+              <button data-act="vis" title="Mostrar/Ocultar" class="p-1 rounded hover:bg-surface-700 text-[11px]">${el.visible === false ? '🙈' : '👁️'}</button>
+              <button data-act="lock" title="Bloquear" class="p-1 rounded hover:bg-surface-700 text-[11px]">${el.locked ? '🔒' : '🔓'}</button>
+            </div>
+          `;
+
+          row.addEventListener('click', (e) => {
+            const act = e.target.dataset.act;
+            if (act === 'up') {
+              pushHistory();
+              el.zIndex = (el.zIndex || 1) + 1;
+              renderAll();
+              return;
+            }
+            if (act === 'down') {
+              pushHistory();
+              el.zIndex = Math.max(1, (el.zIndex || 1) - 1);
+              renderAll();
+              return;
+            }
+            if (act === 'vis') {
+              pushHistory();
+              el.visible = el.visible === false ? true : false;
+              renderAll();
+              return;
+            }
+            if (act === 'lock') {
+              pushHistory();
+              el.locked = !el.locked;
+              renderAll();
+              return;
+            }
+            state.selectedId = el.id;
+            renderCanvas();
+            renderInspector();
+            renderLayersUI();
+          });
+
+          list.appendChild(row);
+        });
+      }
+
+      // ---------------------------------------------------------
+      // GERENCIADOR DE PÁGINAS
+      // ---------------------------------------------------------
+      function renderPagesUI() {
+        const list = document.getElementById('pages-list');
+        list.innerHTML = '';
+
+        state.pages.forEach(pg => {
+          const isCur = pg.id === state.currentPageId;
+          const card = document.createElement('div');
+          card.className = `p-3 rounded-xl border cursor-pointer transition flex items-center justify-between ${
+            isCur ? 'bg-brand-500/15 border-brand-500/50' : 'bg-surface-850 border-surface-800 hover:border-surface-700'
+          }`;
+          card.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">${pg.name}</div>
+              <div class="text-[10px] font-mono text-zinc-400 truncate">/watch?v=${pg.routeSlug}</div>
+            </div>
+            ${state.pages.length > 1 ? `<button data-del-pg="${pg.id}" class="p-1.5 rounded-lg hover:bg-red-500/20 text-red-400 text-xs">🗑️</button>` : ''}
+          `;
+
+          card.addEventListener('click', (e) => {
+            const delId = e.target.dataset.delPg;
+            if (delId) {
+              pushHistory();
+              state.pages = state.pages.filter(p => p.id !== delId);
+              if (state.currentPageId === delId) state.currentPageId = state.pages[0].id;
+              state.selectedId = null;
+              renderAll();
+              return;
+            }
+            state.currentPageId = pg.id;
+            state.selectedId = null;
+            renderAll();
+          });
+
+          list.appendChild(card);
+        });
+      }
+
+      function createNewPage() {
+        pushHistory();
+        const newPg = {
+          id: uid('pg'),
+          routeSlug: randomRouteToken(11),
+          name: `Página ${state.pages.length + 1}`,
+          bgColor: '#09090b',
+          height: 680,
+          heights: { desktop: 680, tablet: 740, mobile: 780 },
+          elements: [],
+          rules: []
+        };
+        state.pages.push(newPg);
+        state.currentPageId = newPg.id;
+        state.selectedId = null;
+        renderAll();
+        showEditorToast(`Criada e aberta: ${newPg.name}`);
+      }
+
+      document.getElementById('btn-add-page').addEventListener('click', createNewPage);
+      document.getElementById('quick-page-switcher').addEventListener('change', (e) => {
+        state.currentPageId = e.target.value;
+        state.selectedId = null;
+        renderAll();
+      });
+      document.getElementById('quick-add-page-btn').addEventListener('click', createNewPage);
+
+      // ---------------------------------------------------------
+      // INSPETOR DIREITO (PROPRIEDADES & AÇÃO RÁPIDA DE CLIQUE)
+      // ---------------------------------------------------------
+      function renderQuickClickInspector(el) {
+        const page = getCurrentPage();
+        const actSel = document.getElementById('insp-quick-click-action');
+        const pgSel = document.getElementById('insp-quick-click-page');
+        const valInp = document.getElementById('insp-quick-click-value');
+
+        pgSel.innerHTML = state.pages.map(p => `<option value="${p.id}">Abrir: ${p.name}</option>`).join('');
+
+        const existingRule = page.rules.find(r => r.triggerType === 'click' && r.triggerTarget === el.id);
+        if (!existingRule) {
+          actSel.value = 'none';
+          pgSel.classList.add('hidden');
+          valInp.classList.add('hidden');
+          return;
+        }
+
+        actSel.value = existingRule.actionType || 'none';
+        pgSel.classList.toggle('hidden', existingRule.actionType !== 'navigate');
+        valInp.classList.toggle('hidden', !['toast', 'externalUrl'].includes(existingRule.actionType));
+
+        if (existingRule.actionType === 'navigate' && existingRule.actionTargetPage) {
+          pgSel.value = existingRule.actionTargetPage;
+        }
+        if (existingRule.actionType === 'toast') {
+          valInp.placeholder = 'Mensagem de notificação...';
+          valInp.value = existingRule.actionToast || '';
+        } else if (existingRule.actionType === 'externalUrl') {
+          valInp.placeholder = 'https://exemplo.com';
+          valInp.value = existingRule.actionUrl || '';
+        }
+      }
+
+      function saveQuickClickAction() {
+        const el = getSelectedElement();
+        if (!el) return;
+        pushHistory();
+        const page = getCurrentPage();
+        const actType = document.getElementById('insp-quick-click-action').value;
+        const pgVal = document.getElementById('insp-quick-click-page').value;
+        const txtVal = document.getElementById('insp-quick-click-value').value;
+
+        page.rules = page.rules.filter(r => !(r.triggerType === 'click' && r.triggerTarget === el.id));
+
+        if (actType !== 'none') {
+          page.rules.push({
+            id: uid('rl'),
+            triggerType: 'click',
+            triggerTarget: el.id,
+            triggerKey: '',
+            delayMs: 0,
+            actionType: actType,
+            actionTargetPage: pgVal,
+            actionTargetEl: el.id,
+            actionAnim: 'bounce',
+            actionVarName: 'contador',
+            actionVarOp: '+1',
+            actionToast: actType === 'toast' ? (txtVal || 'Botão clicado!') : '',
+            actionUrl: actType === 'externalUrl' ? txtVal : ''
+          });
+        }
+        renderQuickClickInspector(el);
+        renderRulesList();
+        showEditorToast('Ação do clique atualizada!');
+      }
+
+      document.getElementById('insp-quick-click-action').addEventListener('change', saveQuickClickAction);
+      document.getElementById('insp-quick-click-page').addEventListener('change', saveQuickClickAction);
+      document.getElementById('insp-quick-click-value').addEventListener('change', saveQuickClickAction);
+
+      function renderInspector() {
+        const page = getCurrentPage();
+        const el = getSelectedElement();
+        const pageBox = document.getElementById('inspector-page');
+        const elBox = document.getElementById('inspector-element');
+
+        if (!el) {
+          pageBox.classList.remove('hidden');
+          elBox.classList.add('hidden');
+          document.getElementById('insp-page-name').value = page.name;
+          document.getElementById('insp-page-bg').value = page.bgColor;
+          document.getElementById('insp-page-bg-hex').value = page.bgColor;
+          document.getElementById('insp-page-vp-label').textContent = VP_CONFIG[state.viewportMode].label;
+          document.getElementById('insp-page-height').value = getPageHeight(page);
+          return;
+        }
+
+        pageBox.classList.add('hidden');
+        elBox.classList.remove('hidden');
+
+        const lay = getElLayout(el);
+        document.getElementById('insp-el-vp-hint').textContent = `Editando layout: ${VP_CONFIG[state.viewportMode].label}`;
+        document.getElementById('insp-el-name').value = el.name || '';
+        document.getElementById('insp-text-group').classList.toggle('hidden', el.type === 'image');
+        document.getElementById('insp-el-text').value = el.text || '';
+        document.getElementById('insp-el-x').value = Math.round(lay.x);
+        document.getElementById('insp-el-y').value = Math.round(lay.y);
+        document.getElementById('insp-el-w').value = Math.round(lay.w);
+        document.getElementById('insp-el-h').value = Math.round(lay.h);
+        document.getElementById('insp-el-bg').value = el.bgColor === 'transparent' ? '#09090b' : el.bgColor;
+        document.getElementById('insp-el-color').value = el.color || '#ffffff';
+        document.getElementById('insp-el-fontsize').value = lay.fontSize || 16;
+        document.getElementById('insp-el-radius').value = el.borderRadius || 0;
+        document.getElementById('insp-el-anim').value = el.animName || 'none';
+        renderQuickClickInspector(el);
+      }
+
+      document.getElementById('insp-page-name').addEventListener('input', (e) => {
+        getCurrentPage().name = e.target.value;
+        renderPagesUI();
+        renderCanvas();
+      });
+      document.getElementById('insp-page-bg').addEventListener('input', (e) => {
+        getCurrentPage().bgColor = e.target.value;
+        document.getElementById('insp-page-bg-hex').value = e.target.value;
+        renderCanvas();
+      });
+      document.getElementById('insp-page-bg-hex').addEventListener('change', (e) => {
+        getCurrentPage().bgColor = e.target.value;
+        renderCanvas();
+      });
+      document.getElementById('insp-page-height').addEventListener('change', (e) => {
+        pushHistory();
+        const page = getCurrentPage();
+        const h = Math.max(400, Number(e.target.value) || 680);
+        if (!page.heights) page.heights = { desktop: 680, tablet: 740, mobile: 780 };
+        page.heights[state.viewportMode] = h;
+        if (state.viewportMode === 'desktop') page.height = h;
+        renderCanvas();
+      });
+
+      document.getElementById('btn-sync-vp-layout').addEventListener('click', () => {
+        pushHistory();
+        const page = getCurrentPage();
+        const maxW = state.viewportWidth - 32;
+        let cursorY = 24;
+        page.elements.forEach(el => {
+          const dLay = getElLayout(el, 'desktop');
+          const tLay = getElLayout(el, state.viewportMode);
+          if (state.viewportMode === 'mobile') {
+            tLay.x = 16;
+            tLay.w = Math.min(maxW, Math.max(120, dLay.w));
+            tLay.y = cursorY;
+            tLay.h = dLay.h;
+            tLay.fontSize = Math.max(13, Math.round(dLay.fontSize * 0.78));
+            cursorY += tLay.h + 18;
+          } else if (state.viewportMode === 'tablet') {
+            tLay.x = Math.min(maxW - Math.min(maxW, dLay.w), Math.round(dLay.x * 0.68));
+            tLay.w = Math.min(maxW, Math.round(dLay.w * 0.72));
+            tLay.y = dLay.y;
+            tLay.h = dLay.h;
+            tLay.fontSize = Math.max(13, Math.round(dLay.fontSize * 0.88));
+          } else {
+            Object.assign(tLay, { ...dLay });
+          }
+        });
+        renderCanvas();
+        showEditorToast(`Blocos organizados para ${VP_CONFIG[state.viewportMode].label}!`);
+      });
+
+      const bindElLayoutProp = (id, prop) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          const el = getSelectedElement();
+          if (!el) return;
+          const lay = getElLayout(el);
+          lay[prop] = Number(e.target.value);
+          if (state.viewportMode === 'desktop') el[prop] = lay[prop];
+          renderCanvas();
+        });
+      };
+      bindElLayoutProp('insp-el-x', 'x');
+      bindElLayoutProp('insp-el-y', 'y');
+      bindElLayoutProp('insp-el-w', 'w');
+      bindElLayoutProp('insp-el-h', 'h');
+      bindElLayoutProp('insp-el-fontsize', 'fontSize');
+
+      document.getElementById('btn-copy-el-to-all-vp').addEventListener('click', () => {
+        const el = getSelectedElement();
+        if (!el) return;
+        pushHistory();
+        const cur = getElLayout(el);
+        ['desktop', 'tablet', 'mobile'].forEach(vp => {
+          el.layouts[vp] = { ...cur };
+        });
+        showEditorToast('Posição e tamanho aplicados aos 3 dispositivos!');
+      });
+
+      const bindElProp = (id, prop, isNum = false) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          const el = getSelectedElement();
+          if (!el) return;
+          el[prop] = isNum ? Number(e.target.value) : e.target.value;
+          renderCanvas();
+          if (prop === 'name') renderLayersUI();
+        });
+      };
+      bindElProp('insp-el-name', 'name');
+      bindElProp('insp-el-text', 'text');
+      bindElProp('insp-el-bg', 'bgColor');
+      bindElProp('insp-el-color', 'color');
+      bindElProp('insp-el-radius', 'borderRadius', true);
+      bindElProp('insp-el-anim', 'animName');
+
+      document.getElementById('btn-delete-selected').addEventListener('click', deleteSelectedElement);
+
+      function deleteSelectedElement() {
+        const el = getSelectedElement();
+        if (!el) return;
+        pushHistory();
+        const page = getCurrentPage();
+        page.elements = page.elements.filter(e => e.id !== el.id);
+        state.selectedId = null;
+        renderAll();
+      }
+
+      // ---------------------------------------------------------
+      // GRAVADOR VISUAL DE TECLAS E COMBINAÇÕES
+      // ---------------------------------------------------------
+      const keyRecorderBox = document.getElementById('key-recorder-box');
+      const ruleKeyHidden = document.getElementById('rule-key-value');
+
+      function renderKeyChips(comboStr) {
+        ruleKeyHidden.value = comboStr;
+        if (!comboStr) {
+          keyRecorderBox.innerHTML = `<span class="text-zinc-500 text-[11px]">Clique e aperte qualquer tecla...</span>`;
+          return;
+        }
+        const parts = comboStr.split('+');
+        keyRecorderBox.innerHTML = parts.map(p =>
+          `<span class="px-2 py-0.5 rounded-md bg-brand-600/30 border border-brand-500/50 text-brand-200 font-mono text-[11px] font-bold">${p}</span>`
+        ).join('<span class="text-zinc-500 text-xs">+</span>');
+      }
+
+      renderKeyChips('Space');
+
+      keyRecorderBox.addEventListener('keydown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const mods = [];
+        if (e.ctrlKey) mods.push('Ctrl');
+        if (e.shiftKey) mods.push('Shift');
+        if (e.altKey) mods.push('Alt');
+        if (e.metaKey) mods.push('Meta');
+
+        const ignorePureMod = ['Control', 'Shift', 'Alt', 'Meta'];
+        let mainKey = e.key;
+        if (e.code === 'Space' || mainKey === ' ') mainKey = 'Space';
+        else if (mainKey.length === 1) mainKey = mainKey.toUpperCase();
+
+        if (!ignorePureMod.includes(e.key)) {
+          const combo = [...mods, mainKey].join('+');
+          renderKeyChips(combo);
+        } else if (mods.length) {
+          renderKeyChips(mods.join('+'));
+        }
+      });
+
+      document.getElementById('btn-clear-recorded-key').addEventListener('click', () => renderKeyChips(''));
+      document.querySelectorAll('.preset-key-btn').forEach(btn => {
+        btn.addEventListener('click', () => renderKeyChips(btn.dataset.presetKey));
+      });
+
+      function matchRecordedKey(e, comboStr) {
+        if (!comboStr) return false;
+        const parts = comboStr.split('+');
+        const reqCtrl = parts.includes('Ctrl');
+        const reqShift = parts.includes('Shift');
+        const reqAlt = parts.includes('Alt');
+        const reqMeta = parts.includes('Meta');
+        const mainPart = parts[parts.length - 1];
+
+        if (e.ctrlKey !== reqCtrl || e.shiftKey !== reqShift || e.altKey !== reqAlt || e.metaKey !== reqMeta) {
+          return false;
+        }
+
+        let pressed = e.key;
+        if (e.code === 'Space' || pressed === ' ') pressed = 'Space';
+        else if (pressed.length === 1) pressed = pressed.toUpperCase();
+
+        return pressed === mainPart;
+      }
+
+      // ---------------------------------------------------------
+      // MOTOR DE LÓGICA E REGRAS
+      // ---------------------------------------------------------
+      const trigTypeSel = document.getElementById('rule-trigger-type');
+      const actTypeSel = document.getElementById('rule-action-type');
+
+      function updateRuleFormVisibility() {
+        const t = trigTypeSel.value;
+        document.getElementById('rule-key-wrapper').classList.toggle('hidden', t !== 'keydown');
+        document.getElementById('rule-target-el-wrapper').classList.toggle('hidden', !['click', 'hover'].includes(t));
+
+        const a = actTypeSel.value;
+        document.getElementById('action-param-page').classList.toggle('hidden', a !== 'navigate');
+        document.getElementById('action-param-element').classList.toggle('hidden', !['animate', 'toggleVisibility', 'changeText', 'changeColor'].includes(a));
+        document.getElementById('action-param-anim').classList.toggle('hidden', a !== 'animate');
+        document.getElementById('action-param-text').classList.toggle('hidden', a !== 'changeText');
+        document.getElementById('action-param-color').classList.toggle('hidden', a !== 'changeColor');
+        document.getElementById('action-param-var').classList.toggle('hidden', a !== 'setVar');
+        document.getElementById('action-param-toast').classList.toggle('hidden', a !== 'toast');
+        document.getElementById('action-param-url').classList.toggle('hidden', a !== 'externalUrl');
+      }
+
+      trigTypeSel.addEventListener('change', updateRuleFormVisibility);
+      actTypeSel.addEventListener('change', updateRuleFormVisibility);
+
+      function populateLogicSelects() {
+        const page = getCurrentPage();
+        const elOpts = page.elements.map(e => `<option value="${e.id}">${e.name || e.type}</option>`).join('');
+        const pgOpts = state.pages.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+
+        document.getElementById('rule-trigger-el').innerHTML = elOpts;
+        document.getElementById('rule-action-el').innerHTML = elOpts;
+        document.getElementById('rule-action-page').innerHTML = pgOpts;
+      }
+
+      document.getElementById('btn-save-rule').addEventListener('click', () => {
+        pushHistory();
+        const page = getCurrentPage();
+        const rule = {
+          id: uid('rl'),
+          triggerType: trigTypeSel.value,
+          triggerTarget: document.getElementById('rule-trigger-el').value,
+          triggerKey: ruleKeyHidden.value || 'Space',
+          delayMs: Number(document.getElementById('rule-delay-ms').value) || 0,
+          actionType: actTypeSel.value,
+          actionTargetPage: document.getElementById('rule-action-page').value,
+          actionTargetEl: document.getElementById('rule-action-el').value,
+          actionAnim: document.getElementById('rule-action-anim').value,
+          actionText: document.getElementById('rule-action-text').value,
+          actionColor: document.getElementById('rule-action-color').value,
+          actionVarName: 'contador',
+          actionVarOp: document.getElementById('rule-action-var-op').value,
+          actionToast: document.getElementById('rule-action-toast').value,
+          actionUrl: document.getElementById('rule-action-url').value
+        };
+        page.rules.push(rule);
+        renderRulesList();
+        showEditorToast('Regra adicionada com sucesso!');
+      });
+
+      function renderRulesList() {
+        const container = document.getElementById('active-rules-list');
+        const page = getCurrentPage();
+        container.innerHTML = '';
+
+        if (!page.rules.length) {
+          container.innerHTML = `<p class="text-[11px] text-zinc-500 text-center py-3">Nenhuma regra nesta página.</p>`;
+          return;
+        }
+
+        page.rules.forEach(r => {
+          const trigLabel =
+            r.triggerType === 'keydown' ? `⌨️ Tecla [${r.triggerKey}]` :
+            r.triggerType === 'click' ? `🖱️ Clicar em Bloco` :
+            r.triggerType === 'hover' ? `✨ Hover em Bloco` : `🚀 Ao Abrir Página`;
+
+          const actLabel =
+            r.actionType === 'navigate' ? `Abrir Página` :
+            r.actionType === 'nextPage' ? `Próxima Página` :
+            r.actionType === 'prevPage' ? `Página Anterior` :
+            r.actionType === 'animate' ? `Animar (${r.actionAnim})` :
+            r.actionType === 'toggleVisibility' ? `Alternar Visibilidade` :
+            r.actionType === 'changeText' ? `Mudar Texto` :
+            r.actionType === 'changeColor' ? `Mudar Cor` :
+            r.actionType === 'setVar' ? `Contador ${r.actionVarOp}` :
+            r.actionType === 'toast' ? `Notificação` : `Abrir URL`;
+
+          const card = document.createElement('div');
+          card.className = 'p-2.5 rounded-xl bg-surface-850 border border-surface-750 text-[11px] flex items-center justify-between gap-2';
+          card.innerHTML = `
+            <div class="space-y-0.5 min-w-0">
+              <div class="font-semibold text-zinc-200 truncate">${trigLabel}</div>
+              <div class="text-zinc-400 truncate">${r.delayMs > 0 ? `⏱️ ${r.delayMs}ms → ` : '→ '}<span class="text-brand-400 font-medium">${actLabel}</span></div>
+            </div>
+            <button data-del-rule="${r.id}" class="p-1 rounded hover:bg-red-500/20 text-red-400 shrink-0">✕</button>
+          `;
+          card.querySelector('[data-del-rule]').addEventListener('click', () => {
+            pushHistory();
+            page.rules = page.rules.filter(item => item.id !== r.id);
+            renderRulesList();
+          });
+          container.appendChild(card);
+        });
+      }
+
+      // ---------------------------------------------------------
+      // MODO TESTE / PREVIEW AO VIVO (SEM BADGES DE TECLA)
+      // ---------------------------------------------------------
+      let runtimeTimers = [];
+      let runtimeKeyHandler = null;
+      let runtimeVars = {};
+
+      function interpolateVars(str) {
+        if (!str) return '';
+        return str.replace(/\{\{(\w+)\}\}/g, (_, k) => runtimeVars[k] !== undefined ? runtimeVars[k] : 0);
+      }
+
+      function showRuntimeToast(msg) {
+        const box = document.getElementById('runtime-toast-box');
+        const item = document.createElement('div');
+        item.className = 'px-4 py-2.5 rounded-xl bg-surface-900/95 border border-brand-500/40 text-xs font-semibold text-white shadow-2xl';
+        item.textContent = interpolateVars(msg);
+        box.appendChild(item);
+        setTimeout(() => item.remove(), 3000);
+      }
+
+      function executeRuntimeRule(rule, page) {
+        const timer = setTimeout(() => {
+          if (rule.actionType === 'navigate') {
+            renderRuntimePage(rule.actionTargetPage);
+          } else if (rule.actionType === 'nextPage') {
+            const idx = state.pages.findIndex(p => p.id === page.id);
+            const next = state.pages[(idx + 1) % state.pages.length];
+            if (next) renderRuntimePage(next.id);
+          } else if (rule.actionType === 'prevPage') {
+            const idx = state.pages.findIndex(p => p.id === page.id);
+            const prev = state.pages[(idx - 1 + state.pages.length) % state.pages.length];
+            if (prev) renderRuntimePage(prev.id);
+          } else if (rule.actionType === 'animate') {
+            const node = document.querySelector(`#runtime-canvas [data-rt-id="${rule.actionTargetEl}"]`);
+            if (node) {
+              node.classList.remove(`anim-${rule.actionAnim}`);
+              void node.offsetWidth;
+              node.classList.add(`anim-${rule.actionAnim}`);
+            }
+          } else if (rule.actionType === 'toggleVisibility') {
+            const node = document.querySelector(`#runtime-canvas [data-rt-id="${rule.actionTargetEl}"]`);
+            if (node) node.style.display = node.style.display === 'none' ? 'flex' : 'none';
+          } else if (rule.actionType === 'changeText') {
+            const node = document.querySelector(`#runtime-canvas [data-rt-id="${rule.actionTargetEl}"] .rt-txt`);
+            if (node) node.textContent = interpolateVars(rule.actionText);
+          } else if (rule.actionType === 'changeColor') {
+            const node = document.querySelector(`#runtime-canvas [data-rt-id="${rule.actionTargetEl}"]`);
+            if (node) node.style.backgroundColor = rule.actionColor;
+          } else if (rule.actionType === 'setVar') {
+            const cur = Number(runtimeVars[rule.actionVarName]) || 0;
+            runtimeVars[rule.actionVarName] =
+              rule.actionVarOp === '+1' ? cur + 1 :
+              rule.actionVarOp === '-1' ? cur - 1 :
+              rule.actionVarOp === '+10' ? cur + 10 : 0;
+            page.elements.forEach(el => {
+              const span = document.querySelector(`#runtime-canvas [data-rt-id="${el.id}"] .rt-txt`);
+              if (span) span.textContent = interpolateVars(el.text);
+            });
+          } else if (rule.actionType === 'toast') {
+            showRuntimeToast(rule.actionToast);
+          } else if (rule.actionType === 'externalUrl' && rule.actionUrl) {
+            window.open(rule.actionUrl, '_blank');
+          }
+        }, rule.delayMs || 0);
+        runtimeTimers.push(timer);
+      }
+
+      function renderRuntimePage(pageId) {
+        runtimeTimers.forEach(clearTimeout);
+        runtimeTimers = [];
+        if (runtimeKeyHandler) window.removeEventListener('keydown', runtimeKeyHandler);
+
+        const page = state.pages.find(p => p.id === pageId) || state.pages[0];
+        document.getElementById('runtime-route-pill').textContent = `/watch?v=${page.routeSlug}`;
+
+        const curHeight = getPageHeight(page);
+        const rc = document.getElementById('runtime-canvas');
+        rc.style.width = `${state.viewportWidth}px`;
+        rc.style.height = `${curHeight}px`;
+        rc.style.backgroundColor = page.bgColor;
+        rc.innerHTML = '';
+
+        page.elements.forEach(el => {
+          if (el.visible === false) return;
+          const lay = getElLayout(el);
+          const d = document.createElement('div');
+          d.dataset.rtId = el.id;
+          Object.assign(d.style, {
+            position: 'absolute',
+            left: `${lay.x}px`,
+            top: `${lay.y}px`,
+            width: `${lay.w}px`,
+            height: `${lay.h}px`,
+            backgroundColor: el.bgColor,
+            color: el.color,
+            fontSize: `${lay.fontSize}px`,
+            fontWeight: el.fontWeight || '500',
+            textAlign: el.textAlign || 'center',
+            borderRadius: `${el.borderRadius}px`,
+            zIndex: el.zIndex || 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: el.textAlign === 'left' ? 'flex-start' : el.textAlign === 'right' ? 'flex-end' : 'center',
+            padding: el.type === 'image' ? '0' : '8px 14px'
+          });
+
+          if (el.type === 'card' || el.type === 'navbar') d.style.border = '1px solid rgba(255,255,255,0.1)';
+          if (el.type === 'button') d.style.cursor = 'pointer';
+          if (el.animName && el.animName !== 'none') {
+            d.style.setProperty('--d', `${el.animDur || 0.6}s`);
+            d.classList.add(`anim-${el.animName}`);
+          }
+
+          if (el.type === 'image') {
+            const img = document.createElement('img');
+            img.src = el.src;
+            img.style.cssText = `width:100%;height:100%;object-fit:cover;border-radius:${el.borderRadius}px;`;
+            d.appendChild(img);
+          } else if (el.type === 'input') {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.placeholder = el.text || 'Digite aqui...';
+            inp.style.cssText = `width:100%;height:100%;background:transparent;border:none;outline:none;color:${el.color};`;
+            d.appendChild(inp);
+          } else {
+            const span = document.createElement('div');
+            span.className = 'rt-txt w-full break-words';
+            span.textContent = interpolateVars(el.text);
+            d.appendChild(span);
+          }
+
+          const clickRules = page.rules.filter(r => r.triggerType === 'click' && r.triggerTarget === el.id);
+          if (clickRules.length) {
+            d.style.cursor = 'pointer';
+            d.addEventListener('click', () => clickRules.forEach(r => executeRuntimeRule(r, page)));
+          }
+
+          const hoverRules = page.rules.filter(r => r.triggerType === 'hover' && r.triggerTarget === el.id);
+          if (hoverRules.length) {
+            d.addEventListener('mouseenter', () => hoverRules.forEach(r => executeRuntimeRule(r, page)));
+          }
+
+          rc.appendChild(d);
+        });
+
+        page.rules.filter(r => r.triggerType === 'pageload').forEach(r => executeRuntimeRule(r, page));
+
+        const keyRules = page.rules.filter(r => r.triggerType === 'keydown');
+        runtimeKeyHandler = (e) => {
+          if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+          keyRules.forEach(r => {
+            if (matchRecordedKey(e, r.triggerKey)) {
+              e.preventDefault();
+              executeRuntimeRule(r, page);
+            }
+          });
+        };
+        window.addEventListener('keydown', runtimeKeyHandler);
+      }
+
+      document.getElementById('btn-preview-mode').addEventListener('click', () => {
+        runtimeVars = { ...state.variables };
+        document.getElementById('runtime-overlay').classList.remove('hidden');
+        renderRuntimePage(state.currentPageId);
+      });
+
+      document.getElementById('btn-runtime-restart').addEventListener('click', () => {
+        runtimeVars = { ...state.variables };
+        renderRuntimePage(state.pages[0].id);
+      });
+
+      document.getElementById('btn-exit-runtime').addEventListener('click', () => {
+        runtimeTimers.forEach(clearTimeout);
+        if (runtimeKeyHandler) window.removeEventListener('keydown', runtimeKeyHandler);
+        document.getElementById('runtime-overlay').classList.add('hidden');
+      });
+
+      // ---------------------------------------------------------
+      // GERADOR DO SITE PUBLICADO EM BLOB (100% AUTÔNOMO E RESPONSIVO)
+      // ---------------------------------------------------------
+      function buildStandaloneSiteHTML() {
+        const payload = JSON.stringify({
+          projectName: state.projectName,
+          variables: state.variables,
+          pages: state.pages
+        }).replace(/<\/script>/gi, '<\\/script>');
+
+        const firstSlug = state.pages[0] ? state.pages[0].routeSlug : randomRouteToken(11);
+
+        return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>${state.projectName}</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',sans-serif}
+body{background:#09090b;color:#fff;min-height:100vh;display:flex;justify-content:center;overflow-x:hidden}
+#app{position:relative;overflow:hidden;flex-shrink:0}
+@keyframes swFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes swSlideUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
+@keyframes swSlideDown{from{opacity:0;transform:translateY(-28px)}to{opacity:1;transform:translateY(0)}}
+@keyframes swScaleUp{from{opacity:0;transform:scale(0.84)}to{opacity:1;transform:scale(1)}}
+@keyframes swBounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-16px)}70%{transform:translateY(-6px)}}
+@keyframes swPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes swShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.anim-fadeIn{animation:swFadeIn var(--d,.6s) ease-out both}
+.anim-slideUp{animation:swSlideUp var(--d,.6s) cubic-bezier(.16,1,.3,1) both}
+.anim-slideDown{animation:swSlideDown var(--d,.6s) cubic-bezier(.16,1,.3,1) both}
+.anim-scaleUp{animation:swScaleUp var(--d,.5s) cubic-bezier(.16,1,.3,1) both}
+.anim-bounce{animation:swBounce var(--d,.8s) ease both}
+.anim-pulse{animation:swPulse var(--d,1.4s) infinite ease-in-out}
+.anim-shake{animation:swShake var(--d,.45s) ease-in-out both}
+#toasts{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:#16181f;border:1px solid rgba(99,102,241,.45);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toasts"></div>
+<script>
+const SITE = ${payload};
+let vars = Object.assign({}, SITE.variables);
+let timers = [];
+function interp(s){ return (s||'').replace(/\\{\\{(\\w+)\\}\\}/g, (_,k)=> vars[k]!==undefined?vars[k]:0); }
+function toast(m){ const d=document.createElement('div'); d.className='toast'; d.textContent=interp(m); document.getElementById('toasts').appendChild(d); setTimeout(()=>d.remove(),3000); }
+function matchKey(e, combo){
+  if(!combo) return false;
+  const parts = combo.split('+');
+  if(e.ctrlKey!==parts.includes('Ctrl') || e.shiftKey!==parts.includes('Shift') || e.altKey!==parts.includes('Alt') || e.metaKey!==parts.includes('Meta')) return false;
+  let k = e.key;
+  if(e.code==='Space'||k===' ') k='Space';
+  else if(k.length===1) k=k.toUpperCase();
+  return k === parts[parts.length-1];
+}
+function execRule(r, page){
+  timers.push(setTimeout(()=>{
+    if(r.actionType==='navigate') renderPage(r.actionTargetPage, true);
+    if(r.actionType==='nextPage'){ const i=SITE.pages.findIndex(p=>p.id===page.id); const n=SITE.pages[(i+1)%SITE.pages.length]; if(n) renderPage(n.id, true); }
+    if(r.actionType==='prevPage'){ const i=SITE.pages.findIndex(p=>p.id===page.id); const p=SITE.pages[(i-1+SITE.pages.length)%SITE.pages.length]; if(p) renderPage(p.id, true); }
+    if(r.actionType==='animate'){ const d=document.querySelector('[data-id="'+r.actionTargetEl+'"]'); if(d){ d.classList.remove('anim-'+r.actionAnim); void d.offsetWidth; d.classList.add('anim-'+r.actionAnim); } }
+    if(r.actionType==='toggleVisibility'){ const d=document.querySelector('[data-id="'+r.actionTargetEl+'"]'); if(d) d.style.display = d.style.display==='none'?'flex':'none'; }
+    if(r.actionType==='changeText'){ const d=document.querySelector('[data-id="'+r.actionTargetEl+'"] .txt'); if(d) d.textContent = interp(r.actionText); }
+    if(r.actionType==='changeColor'){ const d=document.querySelector('[data-id="'+r.actionTargetEl+'"]'); if(d) d.style.backgroundColor = r.actionColor; }
+    if(r.actionType==='setVar'){ const c=Number(vars[r.actionVarName])||0; vars[r.actionVarName]=r.actionVarOp==='+1'?c+1:r.actionVarOp==='-1'?c-1:r.actionVarOp==='+10'?c+10:0; page.elements.forEach(e=>{ const n=document.querySelector('[data-id="'+e.id+'"] .txt'); if(n) n.textContent=interp(e.text); }); }
+    if(r.actionType==='toast') toast(r.actionToast);
+    if(r.actionType==='externalUrl') window.open(r.actionUrl,'_blank');
+  }, r.delayMs||0));
+}
+let keyFn = null;
+let activePageId = null;
+function getActiveVp(){
+  const w = window.innerWidth;
+  if(w <= 540) return { mode: 'mobile', width: 390 };
+  if(w <= 920) return { mode: 'tablet', width: 768 };
+  return { mode: 'desktop', width: 1100 };
+}
+function renderPage(pid, updateHash){
+  timers.forEach(clearTimeout); timers=[];
+  if(keyFn) window.removeEventListener('keydown', keyFn);
+  const page = SITE.pages.find(p=>p.id===pid || p.routeSlug===pid) || SITE.pages[0];
+  activePageId = page.id;
+  document.title = page.name + ' — ' + SITE.projectName;
+  if(updateHash !== false){
+    const targetHash = '#/watch?v=' + page.routeSlug;
+    if(window.location.hash !== targetHash) window.location.hash = targetHash;
+  }
+  const vp = getActiveVp();
+  const pageH = (page.heights && page.heights[vp.mode]) || page.height || 680;
+  document.body.style.backgroundColor = page.bgColor;
+  const app = document.getElementById('app');
+  app.style.width = vp.width + 'px';
+  app.style.height = pageH + 'px';
+  app.style.backgroundColor = page.bgColor;
+  app.innerHTML = '';
+  page.elements.forEach(el=>{
+    if(el.visible === false) return;
+    const lay = (el.layouts && el.layouts[vp.mode]) || { x: el.x, y: el.y, w: el.w, h: el.h, fontSize: el.fontSize };
+    const d = document.createElement('div');
+    d.dataset.id = el.id;
+    Object.assign(d.style, {
+      position:'absolute', left:lay.x+'px', top:lay.y+'px', width:lay.w+'px', height:lay.h+'px',
+      backgroundColor:el.bgColor, color:el.color, fontSize:lay.fontSize+'px', fontWeight:el.fontWeight,
+      textAlign:el.textAlign, borderRadius:el.borderRadius+'px', opacity:(el.opacity??100)/100,
+      zIndex:el.zIndex||1, display:'flex', alignItems:'center',
+      justifyContent: el.textAlign==='left'?'flex-start':el.textAlign==='right'?'flex-end':'center',
+      padding: el.type==='image'?'0':'8px 14px'
+    });
+    if(el.type==='card'||el.type==='navbar'){ d.style.border='1px solid rgba(255,255,255,0.1)'; d.style.boxShadow='0 10px 25px -5px rgba(0,0,0,0.35)'; }
+    if(el.type==='button'){ d.style.cursor='pointer'; d.style.boxShadow='0 6px 20px -4px rgba(99,102,241,0.45)'; }
+    if(el.animName && el.animName!=='none'){ d.style.setProperty('--d', (el.animDur||0.6)+'s'); d.classList.add('anim-'+el.animName); }
+    if(el.type==='image'){ const i=document.createElement('img'); i.src=el.src; i.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:'+el.borderRadius+'px'; d.appendChild(i); }
+    else if(el.type==='input'){ const inp=document.createElement('input'); inp.type='text'; inp.placeholder=el.text||'Digite aqui...'; inp.style.cssText='width:100%;height:100%;background:transparent;border:none;outline:none;padding:0 8px;color:'+el.color; d.appendChild(inp); }
+    else { const s=document.createElement('div'); s.className='txt'; s.style.width='100%'; s.textContent=interp(el.text); d.appendChild(s); }
+    const cr = page.rules.filter(r=>r.triggerType==='click' && r.triggerTarget===el.id);
+    if(cr.length){ d.style.cursor='pointer'; d.onclick=()=>cr.forEach(r=>execRule(r,page)); }
+    const hr = page.rules.filter(r=>r.triggerType==='hover' && r.triggerTarget===el.id);
+    if(hr.length){ d.onmouseenter=()=>hr.forEach(r=>execRule(r,page)); }
+    app.appendChild(d);
+  });
+  page.rules.filter(r=>r.triggerType==='pageload').forEach(r=>execRule(r,page));
+  const kr = page.rules.filter(r=>r.triggerType==='keydown');
+  keyFn = (e)=>{ if(document.activeElement && document.activeElement.tagName==='INPUT') return; kr.forEach(r=>{ if(matchKey(e, r.triggerKey)){ e.preventDefault(); execRule(r,page); } }); };
+  window.addEventListener('keydown', keyFn);
+}
+let lastVpMode = getActiveVp().mode;
+window.addEventListener('resize', ()=>{
+  const cur = getActiveVp().mode;
+  if(cur !== lastVpMode){ lastVpMode = cur; renderPage(activePageId, false); }
+});
+window.addEventListener('hashchange', ()=>{
+  const m = window.location.hash.match(/v=([^&]+)/);
+  if(m && m[1]){
+    const target = SITE.pages.find(p=>p.routeSlug===m[1]);
+    if(target && target.id !== activePageId) renderPage(target.id, false);
+  }
+});
+const initMatch = window.location.hash.match(/v=([^&]+)/);
+renderPage(initMatch ? initMatch[1] : '${firstSlug}', true);
+<\/script>
+</body>
+</html>`;
+      }
+
+      document.getElementById('btn-publish').addEventListener('click', () => {
+        if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+        const html = buildStandaloneSiteHTML();
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        activeBlobUrl = URL.createObjectURL(blob);
+
+        const firstSlug = state.pages[0].routeSlug;
+        document.getElementById('published-link-input').value = activeBlobUrl;
+        document.getElementById('published-route-preview').textContent = `Rota interna inicial: #/watch?v=${firstSlug}`;
+        document.getElementById('publish-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-close-publish').addEventListener('click', () => {
+        document.getElementById('publish-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-copy-link').addEventListener('click', () => {
+        const inp = document.getElementById('published-link-input');
+        inp.select();
+        document.execCommand('copy');
+        showEditorToast('Link Blob copiado!');
+      });
+
+      document.getElementById('btn-open-published-now').addEventListener('click', () => {
+        if (activeBlobUrl) window.open(activeBlobUrl, '_blank');
+      });
+
+      document.getElementById('btn-download-html').addEventListener('click', () => {
+        if (!activeBlobUrl) return;
+        const a = document.createElement('a');
+        a.href = activeBlobUrl;
+        a.download = `${state.projectName.toLowerCase().replace(/\s+/g, '-')}.html`;
+        a.click();
+      });
+
+      // ---------------------------------------------------------
+      // MENU DE CONTEXTO & ATALHOS GLOBAIS
+      // ---------------------------------------------------------
+      const ctxMenu = document.getElementById('context-menu');
+
+      function showContextMenu(x, y) {
+        ctxMenu.style.left = `${Math.min(window.innerWidth - 200, x)}px`;
+        ctxMenu.style.top = `${Math.min(window.innerHeight - 200, y)}px`;
+        ctxMenu.classList.remove('hidden');
+      }
+
+      function hideContextMenu() {
+        ctxMenu.classList.add('hidden');
+      }
+
+      window.addEventListener('click', (e) => {
+        if (!ctxMenu.contains(e.target)) hideContextMenu();
+      });
+
+      ctxMenu.querySelectorAll('[data-ctx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.ctx;
+          const el = getSelectedElement();
+          hideContextMenu();
+          if (!el) return;
+
+          if (act === 'delete') deleteSelectedElement();
+          else if (act === 'copy') {
+            state.clipboard = JSON.parse(JSON.stringify(el));
+            showEditorToast('Bloco copiado (Ctrl+C)');
+          } else if (act === 'duplicate') {
+            pushHistory();
+            const copy = JSON.parse(JSON.stringify(el));
+            copy.id = uid('el');
+            copy.x += 24;
+            copy.y += 24;
+            if (copy.layouts) {
+              ['desktop', 'tablet', 'mobile'].forEach(vp => {
+                if (copy.layouts[vp]) {
+                  copy.layouts[vp].x += 20;
+                  copy.layouts[vp].y += 20;
+                }
+              });
+            }
+            copy.name = `${el.name} (Cópia)`;
+            getCurrentPage().elements.push(copy);
+            state.selectedId = copy.id;
+            renderAll();
+          } else if (act === 'front') {
+            pushHistory();
+            el.zIndex = Math.max(...getCurrentPage().elements.map(e => e.zIndex || 1)) + 1;
+            renderAll();
+          } else if (act === 'back') {
+            pushHistory();
+            el.zIndex = 1;
+            renderAll();
+          }
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (!document.getElementById('runtime-overlay').classList.contains('hidden')) return;
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || document.activeElement === keyRecorderBox) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          undo();
+        } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+          e.preventDefault();
+          redo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+          const el = getSelectedElement();
+          if (el) {
+            state.clipboard = JSON.parse(JSON.stringify(el));
+            showEditorToast('Bloco copiado!');
+          }
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+          if (state.clipboard) {
+            pushHistory();
+            const copy = JSON.parse(JSON.stringify(state.clipboard));
+            copy.id = uid('el');
+            copy.x += 24;
+            copy.y += 24;
+            if (copy.layouts) {
+              ['desktop', 'tablet', 'mobile'].forEach(vp => {
+                if (copy.layouts[vp]) {
+                  copy.layouts[vp].x += 20;
+                  copy.layouts[vp].y += 20;
+                }
+              });
+            }
+            getCurrentPage().elements.push(copy);
+            state.selectedId = copy.id;
+            renderAll();
+            showEditorToast('Bloco colado!');
+          }
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          const el = getSelectedElement();
+          if (el) {
+            pushHistory();
+            const copy = JSON.parse(JSON.stringify(el));
+            copy.id = uid('el');
+            copy.x += 24;
+            copy.y += 24;
+            if (copy.layouts) {
+              ['desktop', 'tablet', 'mobile'].forEach(vp => {
+                if (copy.layouts[vp]) {
+                  copy.layouts[vp].x += 20;
+                  copy.layouts[vp].y += 20;
+                }
+              });
+            }
+            getCurrentPage().elements.push(copy);
+            state.selectedId = copy.id;
+            renderAll();
+          }
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+          deleteSelectedElement();
+        }
+      });
+
+      window.addEventListener('paste', (e) => {
+        if (e.clipboardData && e.clipboardData.files.length) {
+          handleImageFiles(e.clipboardData.files);
+        }
+      });
+
+      // ---------------------------------------------------------
+      // NAVEGAÇÃO DE ABAS, VIEWPORT E BOTÕES DA TOPBAR
+      // ---------------------------------------------------------
+      document.querySelectorAll('.side-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.side-tab').forEach(t => {
+            t.className = 'side-tab py-2 rounded-lg text-zinc-400 hover:text-white transition';
+          });
+          tab.className = 'side-tab active py-2 rounded-lg bg-surface-800 text-white transition';
+
+          const target = tab.dataset.tab;
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById(`tab-${target}`).classList.remove('hidden');
+        });
+      });
+
+      document.querySelectorAll('.vp-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.viewportWidth = Number(btn.dataset.viewport);
+          state.viewportMode = state.viewportWidth === 390 ? 'mobile' : state.viewportWidth === 768 ? 'tablet' : 'desktop';
+          document.querySelectorAll('.vp-btn').forEach(b => {
+            b.className = b === btn
+              ? 'vp-btn active px-2.5 py-1 rounded-lg text-xs font-medium bg-brand-600 text-white transition'
+              : 'vp-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition';
+          });
+          renderCanvas();
+          renderInspector();
+          showEditorToast(`Modo ${VP_CONFIG[state.viewportMode].label} ativo — edite o layout deste dispositivo!`);
+        });
+      });
+
+      document.getElementById('btn-undo').addEventListener('click', undo);
+      document.getElementById('btn-redo').addEventListener('click', redo);
+      document.getElementById('btn-toggle-grid').addEventListener('click', () => {
+        state.showGrid = !state.showGrid;
+        renderCanvas();
+      });
+
+      document.getElementById('project-name-input').addEventListener('input', (e) => {
+        state.projectName = e.target.value || 'Meu Site';
+      });
+
+      function renderAll() {
+        renderPagesUI();
+        renderLayersUI();
+        populateLogicSelects();
+        updateRuleFormVisibility();
+        renderRulesList();
+        renderCanvas();
+        renderInspector();
+      }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
