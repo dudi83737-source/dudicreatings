@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blox Editor - Estúdio WebGL</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; background: #dbe4ee; }
+
+    /* Tela Inicial: Blox Editor */
+    #telaInicial {
+      position: fixed; inset: 0; background: linear-gradient(135deg, #f8fafc 0%, #dbe4ee 100%);
+      z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; padding: 20px;
+    }
+    .cardInicial {
+      width: 420px; max-width: 95vw; background: #ffffff; border-radius: 20px; padding: 26px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16); border: 1px solid #cbd5e1;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .cardInicial h1 { margin: 0; font-size: 26px; color: #0f172a; text-align: center; }
+    .cardInicial p { margin: 0; font-size: 13px; color: #475569; text-align: center; }
+    .campoTexto {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1;
+      background: #f8fafc; font-size: 14px; color: #0f172a; user-select: text;
+    }
+    .btnPrincipal {
+      width: 100%; padding: 12px; border-radius: 12px; border: none; font-size: 15px;
+      font-weight: bold; cursor: pointer; transition: 0.15s;
+    }
+    .btnPrincipal:hover { filter: brightness(0.96); transform: translateY(-1px); }
+    .btnAzul { background: #0284c7; color: #ffffff; }
+    .btnVerde { background: #16a34a; color: #ffffff; }
+    .btnRoxo { background: #7c3aed; color: #ffffff; }
+    .btnCinza { background: #e2e8f0; color: #0f172a; }
+
+    /* Barra Superior do Editor */
+    #barraEditor {
+      position: fixed; top: 0; left: 0; right: 0; height: 54px; background: #ffffff;
+      border-bottom: 1px solid #cbd5e1; z-index: 40; display: none; align-items: center;
+      padding: 0 12px; gap: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    #infoProjetoTopo {
+      font-weight: bold; font-size: 12px; color: #0f172a; max-width: 185px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px;
+    }
+    .toolBtn {
+      padding: 6px 9px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc;
+      font-size: 11px; font-weight: bold; color: #1e293b; cursor: pointer;
+    }
+    .toolBtn.ativo { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+    .toolBtn.verde { background: #16a34a; color: #ffffff; border-color: #16a34a; }
+    .toolBtn.laranja { background: #ea580c; color: #ffffff; border-color: #ea580c; }
+    .toolBtn.vermelho { background: #dc2626; color: #ffffff; border-color: #dc2626; }
+
+    /* Painel Lateral Direito */
+    #painelLateral {
+      position: fixed; top: 54px; right: 0; bottom: 0; width: 245px; background: #ffffff;
+      border-left: 1px solid #cbd5e1; z-index: 39; padding: 10px; display: none;
+      flex-direction: column; gap: 8px; overflow-y: auto;
+    }
+    #listaExplorador {
+      height: 115px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc;
+      overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 3px;
+    }
+    .itemExpl {
+      text-align: left; padding: 5px 7px; border-radius: 4px; border: none;
+      background: transparent; font-size: 12px; cursor: pointer; color: #1e293b;
+    }
+    .itemExpl.selecionado { background: #dbeafe; color: #1d4ed8; font-weight: bold; }
+    .secTitulo { font-size: 12px; font-weight: bold; color: #334155; border-top: 1px solid #e2e8f0; padding-top: 6px; }
+    .rowFlex { display: flex; gap: 6px; align-items: center; }
+
+    /* Barra de Animação Frame a Frame */
+    #barraAnimacao {
+      position: fixed; bottom: 12px; left: 14px; right: 260px; background: #ffffff;
+      border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; z-index: 45;
+      display: none; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+
+    /* Modal Scratch */
+    .modalBranco {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 380px; background: #ffffff; border-radius: 16px; padding: 20px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.25); z-index: 75; display: none;
+      flex-direction: column; gap: 10px; border: 1px solid #cbd5e1;
+    }
+    .modalBranco input, .modalBranco select {
+      width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1;
+      font-size: 13px; background: #f8fafc; user-select: text;
+    }
+    .scratchGatilho { background: #fbbf24; color: #111; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 12px; }
+    .scratchAcao { background: #3b82f6; color: #fff; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 12px; }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- TELA INICIAL: BLOX EDITOR -->
+  <div id="telaInicial">
+    <div class="cardInicial" id="passoInicial">
+      <h1>Blox Editor</h1>
+      <p>Escolha seu nome de criador, o nome do projeto e o que deseja criar.</p>
+      <input type="text" id="iniCriador" class="campoTexto" placeholder="Seu nome de criador..." value="Dudi" />
+      <input type="text" id="iniNomeProjeto" class="campoTexto" placeholder="Nome do seu jogo, app ou animação..." value="Meu Projeto" />
+      <button class="btnPrincipal btnAzul" id="btnIrCriar">Criar</button>
+    </div>
+
+    <div class="cardInicial" id="passoTipos" style="display:none;">
+      <h2>O que você quer criar?</h2>
+      <button class="btnPrincipal btnVerde" id="btnTipoMundo">Criar Mundo / Jogo</button>
+      <button class="btnPrincipal btnAzul" id="btnTipoApp">Criar Aplicativo</button>
+      <button class="btnPrincipal btnRoxo" id="btnTipoAnimacao">Criar Animação</button>
+      <button class="btnPrincipal btnCinza" id="btnVoltarPasso1">Voltar</button>
+    </div>
+
+    <div class="cardInicial" id="passoAppPlataforma" style="display:none;">
+      <h2>Aplicativo para onde?</h2>
+      <button class="btnPrincipal btnAzul" id="btnAppCelular">Aplicativo para Celular</button>
+      <button class="btnPrincipal btnVerde" id="btnAppPC">Aplicativo para Computador</button>
+      <button class="btnPrincipal btnCinza" id="btnVoltarTiposApp">Voltar</button>
+    </div>
+
+    <div class="cardInicial" id="passoModoAnimacao" style="display:none;">
+      <h2>Tipo de Animação 3D</h2>
+      <button class="btnPrincipal btnRoxo" id="btnAnimFrameAFrame">Frame a Frame (Com Boneco e Vídeo)</button>
+      <button class="btnPrincipal btnAzul" id="btnAnimKeyframe">Quadro-Chave (Keyframe)</button>
+      <button class="btnPrincipal btnCinza" id="btnVoltarTiposAnim">Voltar</button>
+    </div>
+  </div>
+
+  <!-- BARRA SUPERIOR DO BLOX EDITOR -->
+  <div id="barraEditor">
+    <span id="infoProjetoTopo">Blox Editor</span>
+    <button class="toolBtn ativo" id="btnAdd">+ Bloco</button>
+    <button class="toolBtn" id="btnMove">Mover</button>
+    <button class="toolBtn" id="btnScale">Dimensionar</button>
+    <button class="toolBtn" id="btnRotate">Girar</button>
+    <button class="toolBtn" id="btnScript">Script</button>
+    <button class="toolBtn laranja" id="btnTestar">Testar</button>
+    <button class="toolBtn" id="btnBaixarPE">Salvar .pe</button>
+    <button class="toolBtn verde" id="btnGravarVideo">Baixar Vídeo 3D</button>
+    <button class="toolBtn" id="btnTelaInicial" style="margin-left:auto;">Início</button>
+  </div>
+
+  <!-- PAINEL LATERAL DIREITO -->
+  <div id="painelLateral">
+    <strong style="font-size:13px;">Explorador</strong>
+    <div id="listaExplorador"></div>
+
+    <div class="secTitulo">Nome & Cor do Bloco</div>
+    <div class="rowFlex">
+      <input type="text" id="inputNomeBloco" placeholder="Nome..." style="flex:1; padding:5px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px;" />
+      <button class="toolBtn" id="btnRenomear">OK</button>
+    </div>
+    <div class="rowFlex">
+      <input type="color" id="inputCorBloco" value="#38bdf8" style="width:46px; height:28px; border:none; cursor:pointer;" />
+      <button class="toolBtn vermelho" id="btnApagar" style="flex:1;">Apagar Bloco</button>
+    </div>
+
+    <div class="secTitulo">Poses do Boneco (Frame a Frame)</div>
+    <div class="rowFlex">
+      <button class="toolBtn" id="btnPoseAndar" style="flex:1;">Pose Andar</button>
+      <button class="toolBtn" id="btnPoseTchau" style="flex:1;">Pose Braços</button>
+    </div>
+    <div id="statusEditor" style="font-size:11px; color:#475569; margin-top:4px;">Pronto.</div>
+  </div>
+
+  <!-- BARRA INFERIOR: ANIMAÇÃO FRAME A FRAME -->
+  <div id="barraAnimacao">
+    <div class="rowFlex" style="justify-content:space-between; flex-wrap:wrap;">
+      <strong id="lblModoAnim" style="font-size:13px; color:#0f172a;">Animação Frame a Frame</strong>
+      <div class="rowFlex">
+        <button class="toolBtn verde" id="btnCapturarFrame">+ Capturar Frame</button>
+        <button class="toolBtn" id="btnTocarAnim">Play / Pause</button>
+        <button class="toolBtn vermelho" id="btnLimparFrames">Limpar Frames</button>
+        <span id="lblContadorFrames" style="font-size:12px; font-weight:bold;">Frames: 0</span>
+      </div>
+    </div>
+    <div style="font-size:11px; color:#475569;">
+      Dica: Selecione partes do boneco no Explorador ou use Mover/Girar para montar cada frame e clique em "+ Capturar Frame".
+    </div>
+  </div>
+
+  <!-- MODAL SCRIPT VISUAL (SCRATCH) -->
+  <div id="modalScratch" class="modalBranco">
+    <div class="rowFlex" style="justify-content:space-between;">
+      <strong style="font-size:15px;">Script Visual (Scratch)</strong>
+      <button class="toolBtn" id="btnFecharScratch">Fechar</button>
+    </div>
+    <div class="scratchGatilho">
+      Quando:
+      <select id="selGatilho" style="margin-top:4px;">
+        <option value="click">Clicar no bloco</option>
+        <option value="touch">O boneco encostar no bloco</option>
+      </select>
+    </div>
+    <div class="scratchAcao">
+      Fazer:
+      <select id="selAcao" style="margin-top:4px;">
+        <option value="kill">Matar boneco</option>
+        <option value="teleport">Teleportar boneco para bloco...</option>
+        <option value="points">Somar +10 Pontos</option>
+      </select>
+      <input type="text" id="inputParamScratch" placeholder="Nome do bloco destino (se for teleporte)..." style="margin-top:6px; color:#111;" />
+    </div>
+    <button class="toolBtn verde" id="btnSalvarScript" style="padding:9px;">Ativar Script no Bloco</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+    const projeto = {
+      criador: 'Dudi',
+      nome: 'Meu Projeto',
+      categoria: 'mundo',
+      subtipo: '',
+    };
+
+    // Navegação da Tela Inicial
+    const telaInicial = document.getElementById('telaInicial');
+    const passoInicial = document.getElementById('passoInicial');
+    const passoTipos = document.getElementById('passoTipos');
+    const passoAppPlataforma = document.getElementById('passoAppPlataforma');
+    const passoModoAnimacao = document.getElementById('passoModoAnimacao');
+
+    document.getElementById('btnIrCriar').onclick = () => {
+      projeto.criador = document.getElementById('iniCriador').value.trim() || 'Criador';
+      projeto.nome = document.getElementById('iniNomeProjeto').value.trim() || 'Projeto Sem Nome';
+      passoInicial.style.display = 'none';
+      passoTipos.style.display = 'flex';
+    };
+
+    document.getElementById('btnVoltarPasso1').onclick = () => {
+      passoTipos.style.display = 'none';
+      passoInicial.style.display = 'flex';
+    };
+
+    function entrarNoEditor(categoria, subtipo = '') {
+      projeto.categoria = categoria;
+      projeto.subtipo = subtipo;
+
+      const rotuloSub = subtipo ? ` [${subtipo}]` : '';
+      document.getElementById('infoProjetoTopo').textContent = `${projeto.nome}${rotuloSub} • ${projeto.criador}`;
+      document.getElementById('statusEditor').textContent = `Criador: ${projeto.criador} | Modo: ${categoria}`;
+
+      telaInicial.style.display = 'none';
+      document.getElementById('barraEditor').style.display = 'flex';
+      document.getElementById('painelLateral').style.display = 'flex';
+
+      const mostrarAnim = (categoria === 'animacao');
+      document.getElementById('barraAnimacao').style.display = mostrarAnim ? 'flex' : 'none';
+      if (mostrarAnim) {
+        boneco.visible = true;
+        document.getElementById('lblModoAnim').textContent =
+          subtipo === 'frame-a-frame' ? 'Animação Frame a Frame (Boneco 3D)' : 'Animação Quadro-Chave (Keyframe)';
+      } else if (!testando) {
+        boneco.visible = false;
+      }
+      atualizarExplorador();
+      onResize();
+    }
+
+    document.getElementById('btnTipoMundo').onclick = () => entrarNoEditor('mundo', 'Jogo/Mundo');
+    document.getElementById('btnTipoApp').onclick = () => {
+      passoTipos.style.display = 'none';
+      passoAppPlataforma.style.display = 'flex';
+    };
+    document.getElementById('btnVoltarTiposApp').onclick = () => {
+      passoAppPlataforma.style.display = 'none';
+      passoTipos.style.display = 'flex';
+    };
+    document.getElementById('btnAppCelular').onclick = () => entrarNoEditor('app', 'Celular');
+    document.getElementById('btnAppPC').onclick = () => entrarNoEditor('app', 'Computador');
+
+    document.getElementById('btnTipoAnimacao').onclick = () => {
+      passoTipos.style.display = 'none';
+      passoModoAnimacao.style.display = 'flex';
+    };
+    document.getElementById('btnVoltarTiposAnim').onclick = () => {
+      passoModoAnimacao.style.display = 'none';
+      passoTipos.style.display = 'flex';
+    };
+    document.getElementById('btnAnimFrameAFrame').onclick = () => entrarNoEditor('animacao', 'frame-a-frame');
+    document.getElementById('btnAnimKeyframe').onclick = () => entrarNoEditor('animacao', 'quadro-chave');
+
+    document.getElementById('btnTelaInicial').onclick = () => {
+      testando = false;
+      tocandoAnim = false;
+      document.getElementById('barraEditor').style.display = 'none';
+      document.getElementById('painelLateral').style.display = 'none';
+      document.getElementById('barraAnimacao').style.display = 'none';
+      passoAppPlataforma.style.display = 'none';
+      passoModoAnimacao.style.display = 'none';
+      passoTipos.style.display = 'none';
+      passoInicial.style.display = 'flex';
+      telaInicial.style.display = 'flex';
+    };
+
+    // Cena WebGL
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdbe4ee);
+
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+    camera.position.set(16, 14, 16);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.domElement.style.position = 'fixed';
+    renderer.domElement.style.top = '54px';
+    renderer.domElement.style.left = '0';
+    document.body.appendChild(renderer.domElement);
+
+    const orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+
+    const transform = new TransformControls(camera, renderer.domElement);
+    transform.setTranslationSnap(1);
+    transform.setRotationSnap(THREE.MathUtils.degToRad(15));
+    transform.setScaleSnap(0.5);
+    scene.add(transform);
+
+    transform.addEventListener('dragging-changed', (ev) => {
+      orbit.enabled = !ev.value;
+    });
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const luz = new THREE.DirectionalLight(0xffffff, 1.1);
+    luz.position.set(20, 35, 20);
+    scene.add(luz);
+
+    const baseplate = new THREE.Mesh(
+      new THREE.BoxGeometry(80, 1, 80),
+      new THREE.MeshStandardMaterial({ color: 0x8b939e })
+    );
+    baseplate.position.y = -0.5;
+    baseplate.name = 'Baseplate';
+    scene.add(baseplate);
+    scene.add(new THREE.GridHelper(80, 40, 0x475569, 0x94a3b8));
+
+    const pastaBlocos = new THREE.Group();
+    scene.add(pastaBlocos);
+
+    // Boneco estilo Roblox articulado
+    const boneco = new THREE.Group();
+    boneco.name = 'Boneco';
+    const matPele = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
+    const matCamisa = new THREE.MeshStandardMaterial({ color: 0x2563eb });
+    const matCalca = new THREE.MeshStandardMaterial({ color: 0x16a34a });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 1), matCamisa);
+    torso.name = 'Torso';
+    torso.position.y = 3;
+
+    const cabeca = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), matPele);
+    cabeca.name = 'Cabeca';
+    cabeca.position.y = 4.7;
+
+    const bracoE = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2, 0.9), matPele);
+    bracoE.name = 'BracoEsquerdo';
+    bracoE.position.set(-1.55, 3, 0);
+
+    const bracoD = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2, 0.9), matPele);
+    bracoD.name = 'BracoDireito';
+    bracoD.position.set(1.55, 3, 0);
+
+    const pernaE = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2, 0.9), matCalca);
+    pernaE.name = 'PernaEsquerda';
+    pernaE.position.set(-0.5, 1, 0);
+
+    const pernaD = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2, 0.9), matCalca);
+    pernaD.name = 'PernaDireita';
+    pernaD.position.set(0.5, 1, 0);
+
+    boneco.add(torso, cabeca, bracoE, bracoD, pernaE, pernaD);
+    boneco.visible = false;
+    scene.add(boneco);
+
+    let selecionado = null;
+    let modoTool = 'add';
+    let testando = false;
+    let bonecoMortoTimer = 0;
+    let velY = 0;
+    let noChao = true;
+    let pontos = 0;
+
+    // Frames da Animação Frame a Frame
+    const framesAnimacao = [];
+    let tocandoAnim = false;
+    let idxFrameAtual = 0;
+    let tempoUltimoFrame = 0;
+
+    function capturarPoseBoneco() {
+      return {
+        pos: [boneco.position.x, boneco.position.y, boneco.position.z],
+        rot: [boneco.rotation.x, boneco.rotation.y, boneco.rotation.z],
+        bracoERot: [bracoE.rotation.x, bracoE.rotation.y, bracoE.rotation.z],
+        bracoDRot: [bracoD.rotation.x, bracoD.rotation.y, bracoD.rotation.z],
+        pernaERot: [pernaE.rotation.x, pernaE.rotation.y, pernaE.rotation.z],
+        pernaDRot: [pernaD.rotation.x, pernaD.rotation.y, pernaD.rotation.z],
+      };
+    }
+
+    function aplicarPoseBoneco(pose) {
+      if (!pose) return;
+      boneco.position.set(pose.pos[0], pose.pos[1], pose.pos[2]);
+      boneco.rotation.set(pose.rot[0], pose.rot[1], pose.rot[2]);
+      bracoE.rotation.set(pose.bracoERot[0], pose.bracoERot[1], pose.bracoERot[2]);
+      bracoD.rotation.set(pose.bracoDRot[0], pose.bracoDRot[1], pose.bracoDRot[2]);
+      pernaE.rotation.set(pose.pernaERot[0], pose.pernaERot[1], pose.pernaERot[2]);
+      pernaD.rotation.set(pose.pernaDRot[0], pose.pernaDRot[1], pose.pernaDRot[2]);
+    }
+
+    document.getElementById('btnCapturarFrame').onclick = () => {
+      framesAnimacao.push(capturarPoseBoneco());
+      document.getElementById('lblContadorFrames').textContent = `Frames: ${framesAnimacao.length}`;
+      document.getElementById('statusEditor').textContent = `Frame ${framesAnimacao.length} capturado!`;
+    };
+
+    document.getElementById('btnTocarAnim').onclick = () => {
+      if (framesAnimacao.length === 0) return;
+      tocandoAnim = !tocandoAnim;
+      idxFrameAtual = 0;
+    };
+
+    document.getElementById('btnLimparFrames').onclick = () => {
+      framesAnimacao.length = 0;
+      tocandoAnim = false;
+      document.getElementById('lblContadorFrames').textContent = 'Frames: 0';
+    };
+
+    document.getElementById('btnPoseAndar').onclick = () => {
+      boneco.visible = true;
+      pernaE.rotation.x = 0.65;
+      pernaD.rotation.x = -0.65;
+      bracoE.rotation.x = -0.55;
+      bracoD.rotation.x = 0.55;
+    };
+
+    document.getElementById('btnPoseTchau').onclick = () => {
+      boneco.visible = true;
+      bracoD.rotation.z = -2.4;
+      bracoE.rotation.z = 0.3;
+    };
+
+    function criarBloco(opts = {}) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 2, 2),
+        new THREE.MeshStandardMaterial({ color: opts.cor || '#38bdf8' })
+      );
+      mesh.name = opts.nome || ('Bloco_' + (pastaBlocos.children.length + 1));
+      mesh.position.set(opts.pos?.[0] ?? 0, opts.pos?.[1] ?? 1, opts.pos?.[2] ?? 0);
+      mesh.rotation.set(opts.rot?.[0] ?? 0, opts.rot?.[1] ?? 0, opts.rot?.[2] ?? 0);
+      mesh.scale.set(0.05, 0.05, 0.05);
+      mesh.userData.alvoEscala = new THREE.Vector3(opts.scale?.[0] ?? 1, opts.scale?.[1] ?? 1, opts.scale?.[2] ?? 1);
+      mesh.userData.gatilho = opts.gatilho || 'click';
+      mesh.userData.acao = opts.acao || 'none';
+      mesh.userData.param = opts.param || '';
+      pastaBlocos.add(mesh);
+      atualizarExplorador();
+      return mesh;
+    }
+
+    function selecionar(obj) {
+      selecionado = obj;
+      if (obj && !testando && !tocandoAnim) {
+        transform.attach(obj);
+        document.getElementById('inputNomeBloco').value = obj.name;
+        if (obj.material && obj.material.color) {
+          document.getElementById('inputCorBloco').value = '#' + obj.material.color.getHexString();
+        }
+      } else {
+        transform.detach();
+      }
+      atualizarExplorador();
+    }
+
+    function atualizarExplorador() {
+      const box = document.getElementById('listaExplorador');
+      box.innerHTML = '';
+      const itens = [...pastaBlocos.children];
+      if (boneco.visible) {
+        itens.push(boneco, cabeca, torso, bracoE, bracoD, pernaE, pernaD);
+      }
+      itens.forEach((obj) => {
+        const b = document.createElement('button');
+        b.className = 'itemExpl' + (selecionado === obj ? ' selecionado' : '');
+        b.textContent = obj.name;
+        b.onclick = () => selecionar(obj);
+        box.appendChild(b);
+      });
+    }
+
+    function matarBonecoAnimado() {
+      if (bonecoMortoTimer > 0) return;
+      bonecoMortoTimer = 1.2;
+      boneco.rotation.z = Math.PI / 2;
+      document.getElementById('statusEditor').textContent = 'Boneco morreu! Renascendo...';
+    }
+
+    function executarAcao(bloco) {
+      const acao = bloco.userData.acao;
+      if (acao === 'kill') {
+        matarBonecoAnimado();
+      } else if (acao === 'teleport') {
+        const dest = pastaBlocos.children.find((b) => b !== bloco && b.name === bloco.userData.param);
+        if (dest) {
+          boneco.position.set(dest.position.x, dest.position.y + dest.scale.y + 1, dest.position.z);
+        }
+      } else if (acao === 'points') {
+        pontos += 10;
+        document.getElementById('statusEditor').textContent = `Pontos: ${pontos}`;
+      }
+    }
+
+    // Ferramentas da barra
+    function ativarTool(m, idBtn) {
+      modoTool = m;
+      document.querySelectorAll('#barraEditor .toolBtn').forEach((b) => b.classList.remove('ativo'));
+      document.getElementById(idBtn).classList.add('ativo');
+      if (m === 'move') transform.setMode('translate');
+      if (m === 'scale') transform.setMode('scale');
+      if (m === 'rotate') transform.setMode('rotate');
+    }
+
+    document.getElementById('btnAdd').onclick = () => ativarTool('add', 'btnAdd');
+    document.getElementById('btnMove').onclick = () => ativarTool('move', 'btnMove');
+    document.getElementById('btnScale').onclick = () => ativarTool('scale', 'btnScale');
+    document.getElementById('btnRotate').onclick = () => ativarTool('rotate', 'btnRotate');
+
+    document.getElementById('btnRenomear').onclick = () => {
+      if (!selecionado) return;
+      const n = document.getElementById('inputNomeBloco').value.trim();
+      if (n) {
+        selecionado.name = n;
+        atualizarExplorador();
+      }
+    };
+
+    document.getElementById('inputCorBloco').oninput = (e) => {
+      if (selecionado && selecionado.material && selecionado.material.color) {
+        selecionado.material.color.set(e.target.value);
+      }
+    };
+
+    document.getElementById('btnApagar').onclick = () => {
+      if (!selecionado || selecionado === boneco) return;
+      pastaBlocos.remove(selecionado);
+      selecionar(null);
+    };
+
+    // Modal Script Scratch
+    document.getElementById('btnScript').onclick = () => {
+      if (!selecionado || selecionado === boneco) {
+        alert('Selecione um bloco primeiro!');
+        return;
+      }
+      document.getElementById('selGatilho').value = selecionado.userData.gatilho || 'click';
+      document.getElementById('selAcao').value = selecionado.userData.acao || 'kill';
+      document.getElementById('inputParamScratch').value = selecionado.userData.param || '';
+      document.getElementById('modalScratch').style.display = 'flex';
+    };
+    document.getElementById('btnFecharScratch').onclick = () => {
+      document.getElementById('modalScratch').style.display = 'none';
+    };
+    document.getElementById('btnSalvarScript').onclick = () => {
+      if (!selecionado) return;
+      selecionado.userData.gatilho = document.getElementById('selGatilho').value;
+      selecionado.userData.acao = document.getElementById('selAcao').value;
+      selecionado.userData.param = document.getElementById('inputParamScratch').value.trim();
+      document.getElementById('modalScratch').style.display = 'none';
+      document.getElementById('statusEditor').textContent = `Script salvo em ${selecionado.name}`;
+    };
+
+    // Botão Testar
+    const btnTestar = document.getElementById('btnTestar');
+    btnTestar.onclick = () => {
+      testando = !testando;
+      if (testando) {
+        selecionar(null);
+        boneco.visible = true;
+        boneco.rotation.set(0, 0, 0);
+        boneco.position.set(0, 0, 6);
+        velY = 0;
+        btnTestar.textContent = 'Parar Teste';
+        btnTestar.classList.remove('laranja');
+        btnTestar.classList.add('vermelho');
+        atualizarExplorador();
+      } else {
+        testando = false;
+        bonecoMortoTimer = 0;
+        boneco.rotation.set(0, 0, 0);
+        if (projeto.categoria !== 'animacao') boneco.visible = false;
+        btnTestar.textContent = 'Testar';
+        btnTestar.classList.remove('vermelho');
+        btnTestar.classList.add('laranja');
+        atualizarExplorador();
+      }
+    };
+
+    // Salvar .pe
+    document.getElementById('btnBaixarPE').onclick = () => {
+      const payload = {
+        formato: 'BloxEditor_PE_v2',
+        projeto,
+        framesAnimacao,
+        blocos: pastaBlocos.children.map((b) => ({
+          nome: b.name,
+          pos: [b.position.x, b.position.y, b.position.z],
+          rot: [b.rotation.x, b.rotation.y, b.rotation.z],
+          scale: [b.scale.x, b.scale.y, b.scale.z],
+          cor: '#' + b.material.color.getHexString(),
+          gatilho: b.userData.gatilho,
+          acao: b.userData.acao,
+          param: b.userData.param,
+        })),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (projeto.nome || 'projeto').replace(/\s+/g, '_') + '.pe';
+      a.click();
+    };
+
+    // Baixar como Vídeo 3D
+    let gravador = null;
+    let pedacosVideo = [];
+    const btnVideo = document.getElementById('btnGravarVideo');
+    btnVideo.onclick = () => {
+      if (gravador && gravador.state === 'recording') {
+        gravador.stop();
+        btnVideo.textContent = 'Baixar Vídeo 3D';
+        btnVideo.classList.remove('vermelho');
+        btnVideo.classList.add('verde');
+        return;
+      }
+      if (!renderer.domElement.captureStream || typeof MediaRecorder === 'undefined') {
+        alert('Seu navegador não suporta gravação de vídeo direto do canvas.');
+        return;
+      }
+      pedacosVideo = [];
+      const stream = renderer.domElement.captureStream(30);
+      gravador = new MediaRecorder(stream);
+      gravador.ondataavailable = (ev) => {
+        if (ev.data.size > 0) pedacosVideo.push(ev.data);
+      };
+      gravador.onstop = () => {
+        const blob = new Blob(pedacosVideo, { type: 'video/webm' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (projeto.nome || 'animacao_3d').replace(/\s+/g, '_') + '.webm';
+        a.click();
+      };
+      gravador.start();
+      btnVideo.textContent = 'Parar e Salvar Vídeo';
+      btnVideo.classList.remove('verde');
+      btnVideo.classList.add('vermelho');
+    };
+
+    // Clique na cena 3D
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || transform.dragging) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects([baseplate, ...pastaBlocos.children], false);
+      if (hits.length === 0) return;
+      const hit = hits[0];
+
+      // Durante Testar: clique no bloco roda script de clique (ex: matar boneco)
+      if (testando) {
+        if (hit.object !== baseplate && hit.object.userData.gatilho === 'click') {
+          executarAcao(hit.object);
+        }
+        return;
+      }
+
+      if (modoTool === 'add') {
+        const p = hit.point;
+        const novo = criarBloco({
+          pos: [Math.round(p.x / 2) * 2, Math.max(1, Math.round(p.y / 2) * 2 + 1), Math.round(p.z / 2) * 2],
+          cor: document.getElementById('inputCorBloco').value,
+        });
+        selecionar(novo);
+      } else {
+        selecionar(hit.object !== baseplate ? hit.object : null);
+      }
+    });
+
+    const teclas = {};
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      teclas[e.code] = true;
+      if (testando && bonecoMortoTimer <= 0 && e.code === 'Space' && noChao) {
+        velY = 0.27;
+        noChao = false;
+      }
+    });
+    window.addEventListener('keyup', (e) => { teclas[e.code] = false; });
+
+    function onResize() {
+      const w = Math.max(200, window.innerWidth - 245);
+      const h = Math.max(200, window.innerHeight - 54);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    const boxBoneco = new THREE.Box3();
+    const boxBloco = new THREE.Box3();
+
+    function animate(agora = 0) {
+      requestAnimationFrame(animate);
+
+      // Animação suave de entrada dos blocos criados
+      pastaBlocos.children.forEach((b) => {
+        if (b.userData.alvoEscala) {
+          b.scale.lerp(b.userData.alvoEscala, 0.22);
+        }
+      });
+
+      // Reprodução Frame a Frame
+      if (tocandoAnim && framesAnimacao.length > 0 && !testando) {
+        if (agora - tempoUltimoFrame > 220) {
+          tempoUltimoFrame = agora;
+          aplicarPoseBoneco(framesAnimacao[idxFrameAtual]);
+          idxFrameAtual = (idxFrameAtual + 1) % framesAnimacao.length;
+        }
+      } else if (testando && boneco.visible) {
+        if (bonecoMortoTimer > 0) {
+          bonecoMortoTimer -= 0.016;
+          if (bonecoMortoTimer <= 0) {
+            boneco.rotation.set(0, 0, 0);
+            boneco.position.set(0, 0, 6);
+            document.getElementById('statusEditor').textContent = 'Boneco renasceu!';
+          }
+        } else {
+          const vel = 0.24;
+          let andou = false;
+          if (teclas['KeyW']) { boneco.position.z -= vel; boneco.rotation.y = Math.PI; andou = true; }
+          if (teclas['KeyS']) { boneco.position.z += vel; boneco.rotation.y = 0; andou = true; }
+          if (teclas['KeyA']) { boneco.position.x -= vel; boneco.rotation.y = -Math.PI / 2; andou = true; }
+          if (teclas['KeyD']) { boneco.position.x += vel; boneco.rotation.y = Math.PI / 2; andou = true; }
+
+          if (andou) {
+            const swing = Math.sin(agora * 0.015) * 0.55;
+            pernaE.rotation.x = swing;
+            pernaD.rotation.x = -swing;
+            bracoE.rotation.x = -swing * 0.8;
+            bracoD.rotation.x = swing * 0.8;
+          } else {
+            pernaE.rotation.x *= 0.8;
+            pernaD.rotation.x *= 0.8;
+            bracoE.rotation.x *= 0.8;
+            bracoD.rotation.x *= 0.8;
+          }
+
+          velY -= 0.015;
+          boneco.position.y += velY;
+          if (boneco.position.y <= 0) {
+            boneco.position.y = 0;
+            velY = 0;
+            noChao = true;
+          }
+
+          boxBoneco.setFromObject(boneco);
+          for (const b of pastaBlocos.children) {
+            if (b.userData.gatilho === 'touch' && b.userData.acao !== 'none') {
+              boxBloco.setFromObject(b);
+              if (boxBoneco.intersectsBox(boxBloco)) {
+                executarAcao(b);
+              }
+            }
+          }
+        }
+      } else {
+        // Movimento da câmera com WASD
+        const dir = new THREE.Vector3();
+        camera.getWorldDirection(dir);
+        dir.y = 0;
+        dir.normalize();
+        const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize();
+        const spd = 0.35;
+
+        if (teclas['KeyW']) { camera.position.addScaledVector(dir, spd); orbit.target.addScaledVector(dir, spd); }
+        if (teclas['KeyS']) { camera.position.addScaledVector(dir, -spd); orbit.target.addScaledVector(dir, -spd); }
+        if (teclas['KeyA']) { camera.position.addScaledVector(right, -spd); orbit.target.addScaledVector(right, -spd); }
+        if (teclas['KeyD']) { camera.position.addScaledVector(right, spd); orbit.target.addScaledVector(right, spd); }
+      }
+
+      orbit.update();
+      renderer.render(scene, camera);
+    }
+
+    onResize();
+    animate();
+  </script>
+</body>
+</html>
