@@ -1,0 +1,2603 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>OLED Deck — Windows 10 & Teclado Sincronizados</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      font-family: 'Segoe UI', 'Inter', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .mono, .consolas {
+      font-family: 'Consolas', 'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    /* ===================================================================== */
+    /* ESTILOS DO TECLADO OLED MONOCROMÁTICO (Fiel à imagem de referência)   */
+    /* ===================================================================== */
+    .oled-key {
+      background-color: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: 6px;
+      color: #f3f4f6;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.04s ease, background-color 0.05s ease, box-shadow 0.08s ease;
+      touch-action: manipulation;
+    }
+
+    .oled-key:hover {
+      border-color: #ffffff;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.18);
+    }
+
+    .oled-key:active,
+    .oled-key.pressed {
+      background-color: #ffffff !important;
+      color: #000000 !important;
+      border-color: #ffffff !important;
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.85);
+      transform: scale(0.96);
+    }
+
+    .oled-key.pressed svg,
+    .oled-key:active svg {
+      fill: #000000 !important;
+    }
+
+    .oled-key.pressed .sub-label,
+    .oled-key:active .sub-label {
+      color: #222222 !important;
+    }
+
+    .oled-key.toggle-active {
+      background-color: rgba(255, 255, 255, 0.22);
+      border-color: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+    }
+
+    .oled-key.toggle-active::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      width: 4px;
+      height: 4px;
+      border-radius: 9999px;
+      background-color: #ffffff;
+      box-shadow: 0 0 6px #ffffff;
+    }
+
+    /* ===================================================================== */
+    /* ESTILOS AUTÊNTICOS DO WINDOWS 10 (Cantos 100% retos, visual clássico) */
+    /* ===================================================================== */
+    .win10-desktop {
+      --win-accent: #0078d7;
+      --win-accent-hover: #1084e0;
+      user-select: none;
+    }
+
+    /* Papel de parede clássico Windows 10 Hero */
+    .wallpaper-hero {
+      background-color: #00182e;
+      background-image:
+        radial-gradient(ellipse at 72% 48%, rgba(0, 162, 232, 0.55) 0%, rgba(0, 88, 158, 0.28) 38%, rgba(0, 18, 38, 0.95) 78%),
+        linear-gradient(125deg, #001122 0%, #002b4d 45%, #005a9e 72%, #001933 100%);
+    }
+
+    .wallpaper-oled {
+      background-color: #000000;
+      background-image: none;
+    }
+
+    .wallpaper-slate {
+      background-color: #1b1b1c;
+      background-image: linear-gradient(180deg, #202022 0%, #141415 100%);
+    }
+
+    /* Ícones da Área de Trabalho Windows 10 */
+    .desktop-icon {
+      width: 78px;
+      min-height: 82px;
+      padding: 6px 4px;
+      border: 1px solid transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      text-align: center;
+      cursor: default;
+    }
+
+    .desktop-icon:hover {
+      background-color: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .desktop-icon.selected {
+      background-color: rgba(0, 120, 215, 0.36);
+      border-color: rgba(153, 209, 255, 0.65);
+    }
+
+    .desktop-icon-label {
+      color: #ffffff;
+      font-size: 11.5px;
+      line-height: 1.25;
+      margin-top: 4px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 4px rgba(0, 0, 0, 0.85);
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Janelas Clássicas Windows 10 */
+    .win10-window {
+      position: absolute;
+      background-color: #ffffff;
+      color: #000000;
+      border: 1px solid #1883d7;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      border-radius: 0px !important;
+      overflow: hidden;
+    }
+
+    .win10-window.inactive {
+      border-color: #aaaaaa;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .win10-window.dark-theme {
+      background-color: #1f1f1f;
+      color: #f3f3f3;
+      border-color: #333333;
+    }
+
+    .win10-titlebar {
+      height: 30px;
+      background-color: #ffffff;
+      color: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-left: 10px;
+      cursor: default;
+      flex-shrink: 0;
+    }
+
+    .win10-window.dark-theme .win10-titlebar {
+      background-color: #101010;
+      color: #ffffff;
+    }
+
+    .win10-window.inactive .win10-titlebar {
+      color: #777777;
+    }
+
+    .win10-caption-btn {
+      width: 46px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      transition: background-color 0.08s ease, color 0.08s ease;
+    }
+
+    .win10-caption-btn:hover {
+      background-color: #e5e5e5;
+      color: #000000;
+    }
+
+    .win10-window.dark-theme .win10-caption-btn:hover {
+      background-color: #2b2b2b;
+      color: #ffffff;
+    }
+
+    .win10-caption-btn.close-btn:hover {
+      background-color: #e81123 !important;
+      color: #ffffff !important;
+    }
+
+    /* Alça de redimensionamento */
+    .win10-resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 14px;
+      height: 14px;
+      cursor: nwse-resize;
+      z-index: 20;
+    }
+
+    /* Barra de Tarefas Windows 10 */
+    .win10-taskbar {
+      height: 40px;
+      background-color: #101010;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 9000;
+      flex-shrink: 0;
+    }
+
+    .taskbar-btn {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      transition: background-color 0.08s ease;
+      position: relative;
+    }
+
+    .taskbar-btn:hover {
+      background-color: rgba(255, 255, 255, 0.11);
+    }
+
+    .taskbar-start-btn:hover svg {
+      fill: #0078d7;
+    }
+
+    .taskbar-app-item {
+      height: 40px;
+      min-width: 44px;
+      max-width: 165px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #ffffff;
+      font-size: 12px;
+      position: relative;
+      cursor: default;
+      transition: background-color 0.08s ease;
+    }
+
+    .taskbar-app-item:hover {
+      background-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .taskbar-app-item.active {
+      background-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .taskbar-app-item::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 4px;
+      right: 4px;
+      height: 2px;
+      background-color: var(--win-accent, #0078d7);
+    }
+
+    .taskbar-app-item.active::after {
+      left: 0;
+      right: 0;
+      height: 3px;
+      background-color: #4cc2ff;
+    }
+
+    /* Menu Iniciar Windows 10 */
+    .win10-start-menu {
+      position: absolute;
+      left: 0;
+      bottom: 40px;
+      width: 650px;
+      max-width: 100vw;
+      height: 520px;
+      max-height: calc(100vh - 48px);
+      background-color: rgba(23, 23, 23, 0.97);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 4px -4px 24px rgba(0, 0, 0, 0.65);
+      z-index: 9500;
+      display: flex;
+      color: #ffffff;
+    }
+
+    .win10-tile {
+      background-color: var(--win-accent, #0078d7);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: default;
+      transition: outline 0.06s ease, transform 0.06s ease;
+    }
+
+    .win10-tile:hover {
+      outline: 2px solid rgba(255, 255, 255, 0.65);
+    }
+
+    .win10-tile:active {
+      transform: scale(0.98);
+    }
+
+    /* Menu de Contexto Clássico Windows 10 */
+    .win10-context-menu {
+      position: fixed;
+      min-width: 215px;
+      background-color: #f2f2f2;
+      color: #000000;
+      border: 1px solid #a0a0a0;
+      box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.32);
+      padding: 3px 0;
+      font-size: 12px;
+      z-index: 9999;
+    }
+
+    .win10-context-item {
+      padding: 5px 24px 5px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: default;
+    }
+
+    .win10-context-item:hover {
+      background-color: #dadada;
+    }
+
+    .win10-context-sep {
+      height: 1px;
+      background-color: #d7d7d7;
+      margin: 3px 4px;
+    }
+
+    /* Scrollbars estilo Windows 10 */
+    .win-scroll::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    .win-scroll::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+    .win-scroll::-webkit-scrollbar-thumb {
+      background: #c1c1c1;
+    }
+    .win-scroll::-webkit-scrollbar-thumb:hover {
+      background: #a8a8a8;
+    }
+
+    /* Scrollbars escuras para Start Menu e CMD */
+    .dark-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .dark-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .dark-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .oled-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.15em;
+      background-color: #ffffff;
+      vertical-align: text-bottom;
+      animation: blink 1s infinite;
+    }
+  </style>
+</head>
+<body class="bg-black text-white h-screen w-screen overflow-hidden">
+
+  <!-- ===================================================================== -->
+  <!-- TELA 1: SELEÇÃO INICIAL OLED (TELA WINDOWS 10 vs TECLADO FÍSICO)      -->
+  <!-- ===================================================================== -->
+  <div id="view-setup" class="h-full w-full flex flex-col items-center justify-center p-4 sm:p-8 bg-black overflow-y-auto">
+    <div class="w-full max-w-2xl border border-white/30 p-6 sm:p-8 bg-black">
+      <div class="flex items-center justify-between border-b border-white/20 pb-4 mb-6">
+        <div class="flex items-center gap-3">
+          <!-- Ícone Windows 10 Clássico -->
+          <svg class="w-6 h-6 fill-white" viewBox="0 0 24 24">
+            <path d="M2 4.5L10.5 3.3V11.3H2V4.5ZM11.7 3.1L22 1.7V11.3H11.7V3.1ZM2 12.5H10.5V20.5L2 19.3V12.5ZM11.7 12.5H22V22.1L11.7 20.7V12.5Z"/>
+          </svg>
+          <div>
+            <h1 class="text-lg sm:text-xl font-normal tracking-wide text-white">OLED Deck — Windows 10 Edition</h1>
+            <p class="text-xs text-neutral-400">Conecte um celular como teclado físico OLED e um tablet/PC como monitor Windows 10.</p>
+          </div>
+        </div>
+        <span class="mono text-[11px] px-2 py-0.5 border border-white/30 text-neutral-300">PT-BR</span>
+      </div>
+
+      <p class="text-xs uppercase tracking-widest text-neutral-400 mb-3">Selecione a função deste dispositivo:</p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <!-- Modo Tela: Windows 10 -->
+        <button onclick="startAsScreen()"
+          class="group text-left p-5 border border-white/35 hover:border-white hover:bg-white/[0.05] transition-colors flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <div class="p-2.5 border border-white/40 group-hover:bg-white group-hover:text-black transition-colors">
+              <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+                <path d="M2 4.5L10.5 3.3V11.3H2V4.5ZM11.7 3.1L22 1.7V11.3H11.7V3.1ZM2 12.5H10.5V20.5L2 19.3V12.5ZM11.7 12.5H22V22.1L11.7 20.7V12.5Z"/>
+              </svg>
+            </div>
+            <span class="mono text-xs text-neutral-400 group-hover:text-white">MONITOR OS →</span>
+          </div>
+          <div>
+            <h2 class="text-base font-medium text-white">Tela — Windows 10</h2>
+            <p class="text-xs text-neutral-400 mt-1 leading-relaxed">
+              Inicia a Área de Trabalho completa do Windows 10 com Bloco de Notas, Explorador de Arquivos, CMD, Paint, Calculadora e código de pareamento.
+            </p>
+          </div>
+        </button>
+
+        <!-- Modo Teclado: Teclado OLED -->
+        <button onclick="startAsKeyboard()"
+          class="group text-left p-5 border border-white/35 hover:border-white hover:bg-white/[0.05] transition-colors flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <div class="p-2.5 border border-white/40 group-hover:bg-white group-hover:text-black transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <rect x="2" y="5" width="20" height="14" rx="1.5"/>
+                <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 15h10" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <span class="mono text-xs text-neutral-400 group-hover:text-white">CONTROLADOR →</span>
+          </div>
+          <div>
+            <h2 class="text-base font-medium text-white">Teclado Físico OLED</h2>
+            <p class="text-xs text-neutral-400 mt-1 leading-relaxed">
+              Abre o teclado monocromático minimalista com tecla Windows (⊞ Win), atalhos e conexão sem fio para controlar a tela.
+            </p>
+          </div>
+        </button>
+      </div>
+
+      <div class="pt-4 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <span class="text-xs text-neutral-400">Usando apenas 1 dispositivo? Você pode abrir o teclado embutido dentro do Windows 10.</span>
+        <button onclick="startAsScreen(true)"
+          class="w-full sm:w-auto px-4 py-2 border border-white/40 hover:bg-white hover:text-black text-xs font-medium transition-colors">
+          Windows 10 + Teclado Integrado
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 2: MODO TECLADO OLED MONOCROMÁTICO (COM TECLA WINDOWS)           -->
+  <!-- ===================================================================== -->
+  <div id="view-keyboard" class="hidden h-full w-full flex flex-col bg-black p-1.5 sm:p-2.5 select-none overflow-hidden">
+    <!-- Barra Superior Discreta de Conexão -->
+    <div class="w-full max-w-6xl mx-auto mb-1.5 px-2.5 py-1 border border-white/25 bg-black flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2">
+        <button onclick="exitToSetup()" class="mono text-[10px] px-2 py-0.5 border border-white/30 hover:bg-white hover:text-black">
+          ← MODO
+        </button>
+        <div class="flex items-center gap-1.5">
+          <input id="kb-code-input" type="text" maxlength="4" placeholder="CÓD."
+            class="mono uppercase w-14 sm:w-16 px-1.5 py-0.5 text-center text-xs bg-black border border-white/50 text-white focus:outline-none focus:border-white tracking-widest"
+            oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+            onkeydown="if(event.key === 'Enter') connectKeyboardToScreen()">
+          <button onclick="connectKeyboardToScreen()"
+            class="px-2.5 py-0.5 bg-white text-black hover:bg-neutral-200 text-xs font-medium">
+            Conectar
+          </button>
+        </div>
+      </div>
+
+      <!-- Visor da linha atual digitada -->
+      <div class="hidden sm:flex items-center gap-1.5 flex-1 mx-3 px-2 py-0.5 border border-white/15 overflow-hidden">
+        <span class="mono text-[10px] text-neutral-500">WIN10:</span>
+        <span id="kb-remote-preview" class="mono text-xs text-white truncate">Aguardando conexão...</span>
+        <span class="oled-cursor shrink-0"></span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="kb-mod-indicator" class="mono text-[10px] text-neutral-400"></span>
+        <button onclick="toggleSound()" id="kb-sound-btn" title="Som das teclas"
+          class="mono text-[10px] px-2 py-0.5 border border-white/25 hover:border-white text-neutral-300">
+          SOM: ON
+        </button>
+        <div class="flex items-center gap-1.5 px-2 py-0.5 border border-white/20">
+          <span id="kb-status-dot" class="w-2 h-2 rounded-full bg-neutral-600"></span>
+          <span id="kb-status-text" class="mono text-[10px] text-neutral-400">Desconectado</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chassi do Teclado OLED -->
+    <div id="keyboard-chassis-standalone" class="w-full max-w-6xl mx-auto flex-1 flex flex-col justify-center gap-1 sm:gap-1.5"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 3: WINDOWS 10 CLÁSSICO COMPLETO (MODO TELA)                      -->
+  <!-- ===================================================================== -->
+  <div id="view-windows" class="hidden win10-desktop wallpaper-hero h-full w-full flex flex-col relative overflow-hidden">
+
+    <!-- ÁREA DE TRABALHO (Ícones + Janelas) -->
+    <div id="desktop-area" class="flex-1 relative overflow-hidden"
+      onmousedown="handleDesktopMouseDown(event)"
+      oncontextmenu="handleDesktopContextMenu(event)">
+
+      <!-- Grade de Ícones da Área de Trabalho -->
+      <div id="desktop-icons-grid" class="p-2 flex flex-col flex-wrap content-start gap-1 h-full w-fit"></div>
+
+      <!-- Camada das Janelas Abertas -->
+      <div id="windows-layer" class="absolute inset-0 pointer-events-none"></div>
+
+      <!-- Teclado Virtual Embutido Opcional (quando aberto pelo usuário ou modo híbrido) -->
+      <div id="embedded-keyboard-dock" class="hidden absolute bottom-0 left-0 right-0 h-[43vh] min-h-[235px] max-h-[340px] bg-black border-t border-white/40 p-1.5 flex flex-col z-[8800] shadow-[0_-10px_30px_rgba(0,0,0,0.85)]">
+        <div class="flex items-center justify-between px-2 pb-1 text-[11px] mono text-neutral-400">
+          <span>TECLADO VIRTUAL OLED (WINDOWS 10)</span>
+          <button onclick="toggleEmbeddedKeyboard(false)" class="px-2 py-0.5 border border-white/30 hover:bg-white hover:text-black text-white">
+            Fechar Teclado ✕
+          </button>
+        </div>
+        <div id="keyboard-chassis-embedded" class="flex-1 flex flex-col justify-center gap-1"></div>
+      </div>
+    </div>
+
+    <!-- MENU INICIAR DO WINDOWS 10 -->
+    <div id="start-menu" class="hidden win10-start-menu" onclick="event.stopPropagation()">
+      <!-- Coluna 1: Trilho Esquerdo (Hamburger, Usuário, Documentos, Imagens, Config, Energia) -->
+      <div class="w-12 bg-[#141414] flex flex-col justify-between items-center py-2 shrink-0 border-r border-white/5">
+        <button onclick="showWinToast('Menu Iniciar Expandido')" title="Iniciar"
+          class="w-12 h-11 flex items-center justify-center hover:bg-white/10">
+          <svg class="w-4 h-4 fill-white" viewBox="0 0 16 16"><path d="M2 3h12v1H2V3zm0 4.5h12v1H2v-1zM2 12h12v1H2v-1z"/></svg>
+        </button>
+
+        <div class="flex flex-col items-center">
+          <button onclick="openApp('settings'); toggleStartMenu(false)" title="Usuário Local"
+            class="w-12 h-11 flex items-center justify-center hover:bg-white/10">
+            <div class="w-6 h-6 rounded-full bg-[#0078d7] flex items-center justify-center text-[11px] font-semibold">U</div>
+          </button>
+          <button onclick="openExplorerAt('Documentos'); toggleStartMenu(false)" title="Documentos"
+            class="w-12 h-11 flex items-center justify-center hover:bg-white/10">
+            <svg class="w-4 h-4 stroke-white fill-none" stroke-width="1.3" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </button>
+          <button onclick="openExplorerAt('Imagens'); toggleStartMenu(false)" title="Imagens"
+            class="w-12 h-11 flex items-center justify-center hover:bg-white/10">
+            <svg class="w-4 h-4 stroke-white fill-none" stroke-width="1.3" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="0"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          </button>
+          <button onclick="openApp('settings'); toggleStartMenu(false)" title="Configurações"
+            class="w-12 h-11 flex items-center justify-center hover:bg-white/10">
+            <svg class="w-4 h-4 stroke-white fill-none" stroke-width="1.3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button onclick="exitToSetup()" title="Trocar Modo / Desligar"
+            class="w-12 h-11 flex items-center justify-center hover:bg-white/10">
+            <svg class="w-4 h-4 stroke-white fill-none" stroke-width="1.4" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Coluna 2: Lista Alfabética de Aplicativos -->
+      <div class="w-56 sm:w-60 overflow-y-auto dark-scroll py-2 px-1.5 border-r border-white/10 shrink-0">
+        <div class="px-2 py-1 text-[11px] text-neutral-400">Mais usados</div>
+        <div id="start-app-list" class="space-y-0.5 text-xs"></div>
+      </div>
+
+      <!-- Coluna 3: Blocos Dinâmicos (Live Tiles) -->
+      <div class="hidden sm:flex flex-1 flex-col p-3 overflow-y-auto dark-scroll">
+        <div class="text-xs text-neutral-300 mb-2">Produtividade</div>
+        <div class="grid grid-cols-3 gap-1.5 mb-4">
+          <div onclick="openApp('notepad'); toggleStartMenu(false)" class="win10-tile col-span-2 h-24">
+            <span class="text-2xl">📝</span>
+            <span class="text-xs font-normal">Bloco de Notas</span>
+          </div>
+          <div onclick="openApp('calculator'); toggleStartMenu(false)" class="win10-tile h-24">
+            <span class="text-2xl">🧮</span>
+            <span class="text-xs font-normal">Calculadora</span>
+          </div>
+          <div onclick="openApp('explorer'); toggleStartMenu(false)" class="win10-tile h-24">
+            <span class="text-2xl">📁</span>
+            <span class="text-xs font-normal">Explorador</span>
+          </div>
+          <div onclick="openApp('paint'); toggleStartMenu(false)" class="win10-tile h-24">
+            <span class="text-2xl">🎨</span>
+            <span class="text-xs font-normal">Paint</span>
+          </div>
+          <div onclick="openApp('cmd'); toggleStartMenu(false)" class="win10-tile h-24 bg-[#111111]">
+            <span class="mono text-sm font-bold">C:\_</span>
+            <span class="text-xs font-normal">Prompt</span>
+          </div>
+        </div>
+
+        <div class="text-xs text-neutral-300 mb-2">Sistema & Conexão</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <div onclick="openApp('settings'); toggleStartMenu(false)" class="win10-tile col-span-2 h-20">
+            <div class="flex items-center justify-between">
+              <span class="text-lg">⚙️</span>
+              <span id="tile-room-code" class="mono text-xs bg-black/40 px-1.5 py-0.5">CÓD: ----</span>
+            </div>
+            <span class="text-xs font-normal">Configurações & Pareamento</span>
+          </div>
+          <div onclick="toggleEmbeddedKeyboard(); toggleStartMenu(false)" class="win10-tile h-20 bg-[#2b2b2b]">
+            <span class="text-lg">⌨️</span>
+            <span class="text-xs font-normal">Teclado OLED</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP DE CONEXÃO / TRAY DO TECLADO REMOTO -->
+    <div id="tray-pairing-popup" class="hidden absolute right-2 bottom-11 w-72 bg-[#1f1f1f] border border-white/20 text-white p-3.5 shadow-2xl z-[9600]" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-white/15 pb-2 mb-2.5">
+        <span class="text-xs font-semibold">Conexão Teclado Remoto</span>
+        <span id="tray-conn-badge" class="mono text-[10px] px-1.5 py-0.5 bg-white/10 text-neutral-300">AGUARDANDO</span>
+      </div>
+      <p class="text-[11px] text-neutral-300 mb-2">
+        No outro aparelho, escolha <b>Teclado Físico OLED</b> e digite este código:
+      </p>
+      <div class="flex items-center justify-between bg-black border border-white/30 px-3 py-2 mb-3">
+        <span id="win-room-code-display" class="mono text-lg font-bold tracking-[0.28em] text-white">----</span>
+        <button onclick="copyWinRoomCode()" class="text-[11px] px-2 py-1 bg-[#0078d7] hover:bg-[#1084e0] text-white">
+          Copiar
+        </button>
+      </div>
+      <button onclick="toggleEmbeddedKeyboard(); toggleTrayPopup(false)"
+        class="w-full py-1.5 text-xs border border-white/30 hover:bg-white hover:text-black transition-colors">
+        Abrir Teclado OLED nesta tela
+      </button>
+    </div>
+
+    <!-- POPUP DE VOLUME DO WINDOWS 10 -->
+    <div id="tray-volume-popup" class="hidden absolute right-14 bottom-11 w-64 bg-[#1f1f1f] border border-white/20 text-white p-3.5 shadow-2xl z-[9600]" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs">Alto-falantes (Realtek Audio)</span>
+        <span id="volume-pct-label" class="text-sm font-semibold">80%</span>
+      </div>
+      <input type="range" min="0" max="100" value="80" oninput="setWinVolume(this.value)"
+        class="w-full accent-[#0078d7] cursor-pointer">
+    </div>
+
+    <!-- CENTRAL DE AÇÕES DO WINDOWS 10 (Action Center) -->
+    <div id="action-center-panel" class="hidden absolute right-0 top-0 bottom-10 w-80 max-w-full bg-[#1a1a1a] border-l border-white/15 text-white p-4 flex flex-col justify-between shadow-2xl z-[9500]" onclick="event.stopPropagation()">
+      <div>
+        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+          <span class="text-xs font-semibold">Central de Ações</span>
+          <button onclick="clearWinNotifications()" class="text-[11px] text-[#4cc2ff] hover:underline">Limpar tudo</button>
+        </div>
+        <div id="action-notifications-list" class="mt-3 space-y-2 max-h-64 overflow-y-auto dark-scroll">
+          <div class="text-xs text-neutral-400 text-center py-8">Nenhuma notificação nova</div>
+        </div>
+      </div>
+
+      <!-- Ações Rápidas (Quick Actions) -->
+      <div class="grid grid-cols-3 gap-1.5 pt-3 border-t border-white/10">
+        <button onclick="toggleEmbeddedKeyboard()" class="p-2 bg-[#2b2b2b] hover:bg-[#3a3a3a] text-left flex flex-col justify-between h-14">
+          <span class="text-sm">⌨️</span>
+          <span class="text-[10px]">Teclado</span>
+        </button>
+        <button onclick="openApp('settings'); toggleActionCenter(false)" class="p-2 bg-[#2b2b2b] hover:bg-[#3a3a3a] text-left flex flex-col justify-between h-14">
+          <span class="text-sm">⚙️</span>
+          <span class="text-[10px]">Configurações</span>
+        </button>
+        <button onclick="cycleWallpaper()" class="p-2 bg-[#0078d7] hover:bg-[#1084e0] text-left flex flex-col justify-between h-14">
+          <span class="text-sm">🖼️</span>
+          <span class="text-[10px]">Fundo Tela</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- BARRA DE TAREFAS DO WINDOWS 10 -->
+    <footer class="win10-taskbar" onclick="event.stopPropagation()">
+      <!-- Esquerda: Botão Iniciar + Pesquisa + Visão de Tarefas + Apps Abertos -->
+      <div class="flex items-center h-full overflow-hidden">
+        <!-- Botão Iniciar Windows 10 -->
+        <button onclick="toggleStartMenu()" id="start-button" title="Iniciar"
+          class="taskbar-btn taskbar-start-btn w-12 shrink-0">
+          <svg class="w-4 h-4 fill-white transition-colors" viewBox="0 0 24 24">
+            <path d="M2 4.5L10.5 3.3V11.3H2V4.5ZM11.7 3.1L22 1.7V11.3H11.7V3.1ZM2 12.5H10.5V20.5L2 19.3V12.5ZM11.7 12.5H22V22.1L11.7 20.7V12.5Z"/>
+          </svg>
+        </button>
+
+        <!-- Caixa de Pesquisa Clássica Windows 10 -->
+        <div class="hidden sm:flex items-center h-full w-56 bg-[#f2f2f2] text-black px-2.5 border-y border-[#101010] shrink-0">
+          <svg class="w-3.5 h-3.5 stroke-neutral-600 fill-none mr-2 shrink-0" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>
+          </svg>
+          <input id="taskbar-search-input" type="text" placeholder="Digite aqui para pesquisar"
+            onkeydown="if(event.key==='Enter') handleTaskbarSearch(this.value)"
+            class="w-full bg-transparent text-xs text-black placeholder-neutral-600 focus:outline-none">
+        </div>
+
+        <!-- Visão de Tarefas (Task View) -->
+        <button onclick="showWinToast('Visão de Tarefas — ' + openWindows.length + ' janela(s) aberta(s)')" title="Visão de Tarefas"
+          class="taskbar-btn w-10 shrink-0 hidden md:flex">
+          <svg class="w-4 h-4 stroke-white fill-none" stroke-width="1.3" viewBox="0 0 24 24">
+            <rect x="3" y="5" width="7" height="14"/><rect x="14" y="5" width="7" height="14"/>
+          </svg>
+        </button>
+
+        <!-- Aplicativos Fixados / Abertos na Barra de Tarefas -->
+        <div id="taskbar-apps-container" class="flex items-center h-full overflow-x-auto"></div>
+      </div>
+
+      <!-- Direita: Bandeja do Sistema (System Tray) -->
+      <div class="flex items-center h-full shrink-0 text-white">
+        <!-- Botão de Conexão P2P Teclado -->
+        <button onclick="toggleTrayPopup()" title="Código de pareamento do Teclado Remoto"
+          class="taskbar-btn px-2 gap-1.5 text-[11px] mono">
+          <span id="win-conn-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="win-tray-code" class="hidden sm:inline">----</span>
+        </button>
+
+        <!-- Teclado Virtual Embutido -->
+        <button onclick="toggleEmbeddedKeyboard()" title="Teclado Virtual OLED"
+          class="taskbar-btn w-8">
+          <svg class="w-4 h-4 stroke-white fill-none" stroke-width="1.4" viewBox="0 0 24 24">
+            <rect x="2" y="6" width="20" height="12" rx="1"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <!-- Rede -->
+        <button onclick="showWinToast('Rede P2P WebRTC — Conectado')" title="Acesso à Internet / Rede Local"
+          class="taskbar-btn w-7 hidden sm:flex">
+          <svg class="w-3.5 h-3.5 stroke-white fill-none" stroke-width="1.5" viewBox="0 0 24 24">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <!-- Som -->
+        <button onclick="toggleVolumePopup()" title="Alto-falantes: 80%"
+          class="taskbar-btn w-7">
+          <svg class="w-3.5 h-3.5 stroke-white fill-none" stroke-width="1.5" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          </svg>
+        </button>
+
+        <!-- Idioma PTB2 -->
+        <button onclick="showWinToast('Português (Brasil) — Teclado ABNT2')" title="Preferências de idioma"
+          class="taskbar-btn px-1.5 text-[11px] hidden md:flex flex-col leading-tight">
+          <span>POR</span>
+          <span class="text-[9px] text-neutral-300">PTB2</span>
+        </button>
+
+        <!-- Relógio e Data do Sistema -->
+        <button onclick="toggleActionCenter()" title="Data e hora"
+          class="taskbar-btn px-2.5 flex flex-col items-end justify-center text-[11px] leading-tight">
+          <span id="win-clock-time">22:07</span>
+          <span id="win-clock-date">09/12/2026</span>
+        </button>
+
+        <!-- Central de Ações -->
+        <button onclick="toggleActionCenter()" title="Central de Ações"
+          class="taskbar-btn w-9">
+          <svg class="w-4 h-4 stroke-white fill-none" stroke-width="1.4" viewBox="0 0 24 24">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </button>
+
+        <!-- Botão Mostrar Área de Trabalho (extremo direito do Windows 10) -->
+        <button onclick="minimizeAllWindows()" title="Mostrar área de trabalho"
+          class="w-1.5 h-full border-l border-white/25 hover:bg-white/25"></button>
+      </div>
+    </footer>
+
+    <!-- MENU DE CONTEXTO DA ÁREA DE TRABALHO -->
+    <div id="desktop-context-menu" class="hidden win10-context-menu" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ESTADO GLOBAL & ARMAZENAMENTO VIRTUAL DO WINDOWS 10
+    // =========================================================================
+    const PEER_PREFIX = 'win10-oled-deck-';
+    const FS_STORAGE_KEY = 'win10_virtual_fs_v1';
+    const SETTINGS_STORAGE_KEY = 'win10_settings_v1';
+
+    let appMode = null; // 'screen' | 'keyboard'
+    let peer = null;
+    let remoteConn = null;
+    let bcChannel = null;
+    let roomCode = '';
+
+    // Estado do Teclado
+    let isShift = false;
+    let isCaps = false;
+    let isCtrl = false;
+    let isAlt = false;
+    let isFn = false;
+    let soundOn = true;
+    let winVolume = 0.8;
+    let audioCtx = null;
+    let bkspHoldTimer = null;
+    let bkspRepeatTimer = null;
+    let kbRemotePreview = '';
+
+    // Estado do Windows 10
+    let openWindows = [];
+    let activeWindowId = null;
+    let topZIndex = 100;
+    let winNotifications = [];
+    let selectedDesktopIcon = null;
+
+    let winSettings = {
+      wallpaper: 'hero', // 'hero' | 'oled' | 'slate'
+      accent: '#0078d7',
+      darkApps: false
+    };
+
+    // Sistema de Arquivos Virtual persistido no localStorage
+    let virtualFS = [];
+
+    const APPS_CATALOG = [
+      { id: 'thispc', name: 'Este Computador', icon: '💻', pinned: false },
+      { id: 'recycle', name: 'Lixeira', icon: '🗑️', pinned: false },
+      { id: 'notepad', name: 'Bloco de Notas', icon: '📝', pinned: true },
+      { id: 'explorer', name: 'Explorador de Arquivos', icon: '📁', pinned: true },
+      { id: 'cmd', name: 'Prompt de Comando', icon: '⬛', pinned: true },
+      { id: 'calculator', name: 'Calculadora', icon: '🧮', pinned: true },
+      { id: 'paint', name: 'Paint', icon: '🎨', pinned: false },
+      { id: 'settings', name: 'Configurações', icon: '⚙️', pinned: false }
+    ];
+
+    // =========================================================================
+    // 2. SINTETIZADOR DE SONS (TECLADO + EFEITOS DO WINDOWS 10)
+    // =========================================================================
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playSound(kind = 'key') {
+      if (!soundOn || winVolume <= 0) return;
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const vol = winVolume;
+
+        if (kind === 'key') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(310 + Math.random() * 40, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.026);
+          gain.gain.setValueAtTime(0.08 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.03);
+        } else if (kind === 'space') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.045);
+          gain.gain.setValueAtTime(0.12 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.05);
+        } else if (kind === 'usb_connect') {
+          // Som clássico de hardware conectado do Windows 10 (C5 -> G5)
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(783.99, now + 0.11);
+          gain.gain.setValueAtTime(0.14 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.35);
+        } else if (kind === 'win_notify') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(880, now + 0.09);
+          gain.gain.setValueAtTime(0.11 * vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.3);
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      const btn = document.getElementById('kb-sound-btn');
+      if (btn) btn.textContent = soundOn ? 'SOM: ON' : 'SOM: OFF';
+    }
+
+    function setWinVolume(val) {
+      winVolume = Number(val) / 100;
+      document.getElementById('volume-pct-label').textContent = val + '%';
+    }
+
+    // =========================================================================
+    // 3. INICIALIZAÇÃO DE MODOS & CONEXÃO P2P (TELA <-> TECLADO)
+    // =========================================================================
+    function generateCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function startAsScreen(withEmbeddedKb = false) {
+      appMode = 'screen';
+      document.getElementById('view-setup').classList.add('hidden');
+      document.getElementById('view-keyboard').classList.add('hidden');
+      document.getElementById('view-windows').classList.remove('hidden');
+
+      loadSettings();
+      initFileSystem();
+      renderDesktopIcons();
+      renderStartMenuApps();
+      renderTaskbar();
+      startClock();
+      initScreenPeer();
+
+      // Abre o Bloco de Notas pronto para digitação
+      openApp('notepad');
+      if (withEmbeddedKb) {
+        toggleEmbeddedKeyboard(true);
+      }
+    }
+
+    function startAsKeyboard() {
+      appMode = 'keyboard';
+      document.getElementById('view-setup').classList.add('hidden');
+      document.getElementById('view-windows').classList.add('hidden');
+      document.getElementById('view-keyboard').classList.remove('hidden');
+
+      renderOledKeyboard('keyboard-chassis-standalone');
+      initKeyboardPeer();
+    }
+
+    function exitToSetup() {
+      if (peer) { peer.destroy(); peer = null; }
+      if (bcChannel) { bcChannel.close(); bcChannel = null; }
+      remoteConn = null;
+      document.getElementById('view-windows').classList.add('hidden');
+      document.getElementById('view-keyboard').classList.add('hidden');
+      document.getElementById('view-setup').classList.remove('hidden');
+    }
+
+    function initScreenPeer() {
+      roomCode = generateCode();
+      document.getElementById('win-tray-code').textContent = roomCode;
+      document.getElementById('win-room-code-display').textContent = roomCode;
+      document.getElementById('tile-room-code').textContent = 'CÓD: ' + roomCode;
+
+      bcChannel = new BroadcastChannel(PEER_PREFIX + roomCode);
+      bcChannel.onmessage = (ev) => {
+        if (ev.data.type === 'HELLO') {
+          setScreenConnState(true);
+          bcChannel.postMessage({ type: 'WELCOME' });
+          playSound('usb_connect');
+          showWinToast('Teclado OLED conectado (Aba Local)');
+        } else {
+          processRemoteKey(ev.data);
+        }
+      };
+
+      try {
+        peer = new Peer(PEER_PREFIX + roomCode, { debug: 0 });
+        peer.on('connection', (conn) => {
+          remoteConn = conn;
+          conn.on('open', () => {
+            setScreenConnState(true);
+            playSound('usb_connect');
+            showWinToast('Dispositivo Teclado OLED conectado!');
+            syncPreviewBackToKeyboard();
+          });
+          conn.on('data', (data) => processRemoteKey(data));
+          conn.on('close', () => {
+            setScreenConnState(false);
+            showWinToast('Teclado OLED desconectado');
+            remoteConn = null;
+          });
+        });
+        peer.on('error', (err) => {
+          if (err.type === 'unavailable-id') {
+            peer.destroy();
+            initScreenPeer();
+          }
+        });
+      } catch (e) {}
+    }
+
+    function setScreenConnState(connected) {
+      const dot = document.getElementById('win-conn-dot');
+      const badge = document.getElementById('tray-conn-badge');
+      if (connected) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]';
+        if (badge) badge.textContent = 'CONECTADO';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        if (badge) badge.textContent = 'AGUARDANDO';
+      }
+    }
+
+    function initKeyboardPeer() {
+      try {
+        if (typeof Peer !== 'undefined') {
+          peer = new Peer(undefined, { debug: 0 });
+        }
+      } catch (e) {
+        peer = null;
+      }
+    }
+
+    function connectKeyboardToScreen() {
+      const input = document.getElementById('kb-code-input');
+      const code = input.value.trim().toUpperCase();
+      if (code.length !== 4) return;
+
+      const statusText = document.getElementById('kb-status-text');
+      const statusDot = document.getElementById('kb-status-dot');
+      statusText.textContent = 'Conectando...';
+      statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+
+      if (bcChannel) bcChannel.close();
+      bcChannel = new BroadcastChannel(PEER_PREFIX + code);
+      bcChannel.onmessage = (ev) => {
+        if (ev.data.type === 'WELCOME') {
+          statusText.textContent = 'Win10 Conectado';
+          statusText.className = 'mono text-[10px] text-white';
+          statusDot.className = 'w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#fff]';
+          playSound('usb_connect');
+        } else if (ev.data.type === 'SYNC_TEXT') {
+          document.getElementById('kb-remote-preview').textContent = ev.data.text || 'Pronto...';
+        }
+      };
+      bcChannel.postMessage({ type: 'HELLO' });
+
+      if (!peer && typeof Peer !== 'undefined') {
+        initKeyboardPeer();
+      }
+
+      if (peer && typeof peer.connect === 'function') {
+        if (remoteConn) {
+          try { remoteConn.close(); } catch (e) {}
+        }
+        const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+        if (conn && typeof conn.on === 'function') {
+          remoteConn = conn;
+          conn.on('open', () => {
+            statusText.textContent = `Tela ${code} OK`;
+            statusText.className = 'mono text-[10px] text-white';
+            statusDot.className = 'w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#fff]';
+            playSound('usb_connect');
+            input.blur();
+          });
+          conn.on('data', (data) => {
+            if (data.type === 'SYNC_TEXT') {
+              document.getElementById('kb-remote-preview').textContent = data.text || 'Pronto...';
+            }
+          });
+          conn.on('close', () => {
+            statusText.textContent = 'Desconectado';
+            statusDot.className = 'w-2 h-2 rounded-full bg-neutral-600';
+            remoteConn = null;
+          });
+          conn.on('error', () => {
+            statusText.textContent = 'Aguardando tela...';
+            statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          });
+        } else {
+          statusText.textContent = 'Modo Local Ativo';
+          statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        }
+      }
+    }
+
+    function syncPreviewBackToKeyboard(text) {
+      if (remoteConn && remoteConn.open) {
+        remoteConn.send({ type: 'SYNC_TEXT', text });
+      }
+      if (bcChannel) {
+        bcChannel.postMessage({ type: 'SYNC_TEXT', text });
+      }
+    }
+
+    // =========================================================================
+    // 4. LAYOUT DO TECLADO OLED MONOCROMÁTICO (COM TECLA WINDOWS)
+    // =========================================================================
+    window.KEYBOARD_ROWS = [
+      [
+        { id: 'esc', label: 'Esc', action: 'ESC', flex: 1.1 },
+        { id: 'f1', label: 'F1', action: 'F1', flex: 1 },
+        { id: 'f2', label: 'F2', action: 'F2', flex: 1 },
+        { id: 'f3', label: 'F3', action: 'F3', flex: 1 },
+        { id: 'f4', label: 'F4', action: 'F4', flex: 1 },
+        { id: 'f5', label: 'F5', action: 'F5', flex: 1 },
+        { id: 'f6', label: 'F6', action: 'F6', flex: 1 },
+        { id: 'f7', label: 'F7', action: 'F7', flex: 1 },
+        { id: 'f8', label: 'F8', action: 'F8', flex: 1 },
+        { id: 'f9', label: 'F9', action: 'F9', flex: 1 },
+        { id: 'f10', label: 'F10', action: 'F10', flex: 1 },
+        { id: 'win-top', label: '⊞', action: 'WIN', flex: 1.1 }
+      ],
+      [
+        { id: 'quote', main: "'", sub: '"', flex: 1 },
+        { id: '1', main: '1', sub: '!', flex: 1 },
+        { id: '2', main: '2', sub: '@', flex: 1 },
+        { id: '3', main: '3', sub: '#', flex: 1 },
+        { id: '4', main: '4', sub: '$', flex: 1 },
+        { id: '5', main: '5', sub: '%', flex: 1 },
+        { id: '6', main: '6', sub: '¨', flex: 1 },
+        { id: '7', main: '7', sub: '&', flex: 1 },
+        { id: '8', main: '8', sub: '*', flex: 1 },
+        { id: '9', main: '9', sub: '(', flex: 1 },
+        { id: '0', main: '0', sub: ')', flex: 1 },
+        { id: 'minus', main: '-', sub: '_', flex: 1 },
+        { id: 'bksp', label: '⌫', action: 'BACKSPACE', flex: 1.65 }
+      ],
+      [
+        { id: 'tab', label: 'Tab', action: 'TAB', flex: 1.45 },
+        { id: 'q', main: 'q', flex: 1 },
+        { id: 'w', main: 'w', flex: 1 },
+        { id: 'e', main: 'e', flex: 1 },
+        { id: 'r', main: 'r', flex: 1 },
+        { id: 't', main: 't', flex: 1 },
+        { id: 'y', main: 'y', flex: 1 },
+        { id: 'u', main: 'u', flex: 1 },
+        { id: 'i', main: 'i', flex: 1 },
+        { id: 'o', main: 'o', flex: 1 },
+        { id: 'p', main: 'p', flex: 1 },
+        { id: 'acute', main: '´', sub: '`', flex: 1 },
+        { id: 'lbrack', main: '[', sub: '{', flex: 1.2 }
+      ],
+      [
+        { id: 'caps', label: 'Caps', action: 'CAPS', toggle: 'caps', flex: 1.75 },
+        { id: 'a', main: 'a', flex: 1 },
+        { id: 's', main: 's', flex: 1 },
+        { id: 'd', main: 'd', flex: 1 },
+        { id: 'f', main: 'f', flex: 1 },
+        { id: 'g', main: 'g', flex: 1 },
+        { id: 'h', main: 'h', flex: 1 },
+        { id: 'j', main: 'j', flex: 1 },
+        { id: 'k', main: 'k', flex: 1 },
+        { id: 'l', main: 'l', flex: 1 },
+        { id: 'cedilla', main: 'ç', flex: 1 },
+        { id: 'tilde', main: '~', sub: '^', flex: 1 },
+        { id: 'enter', label: 'Enter ↵', action: 'ENTER', flex: 1.85 }
+      ],
+      [
+        { id: 'lshift', label: '⇧ Shift', action: 'SHIFT', toggle: 'shift', flex: 2.1 },
+        { id: 'z', main: 'z', flex: 1 },
+        { id: 'x', main: 'x', flex: 1 },
+        { id: 'c', main: 'c', flex: 1 },
+        { id: 'v', main: 'v', flex: 1 },
+        { id: 'b', main: 'b', flex: 1 },
+        { id: 'n', main: 'n', flex: 1 },
+        { id: 'm', main: 'm', flex: 1 },
+        { id: 'comma', main: ',', sub: '<', flex: 1 },
+        { id: 'dot', main: '.', sub: '>', flex: 1 },
+        { id: 'semi', main: ';', sub: ':', flex: 1 },
+        { id: 'rshift', label: 'Shift ⇧', action: 'SHIFT', toggle: 'shift', flex: 2.1 }
+      ],
+      [
+        { id: 'ctrl', label: 'Ctrl', action: 'CTRL', toggle: 'ctrl', flex: 1.25 },
+        { id: 'win', isWin: true, action: 'WIN', flex: 1.25 },
+        { id: 'alt', label: 'Alt', action: 'ALT', toggle: 'alt', flex: 1.2 },
+        { id: 'space', label: '', action: 'SPACE', flex: 5.2 },
+        { id: 'slash', main: '/', sub: '?', flex: 1.15 },
+        { id: 'left', label: '←', action: 'LEFT', flex: 1 },
+        { id: 'down', label: '↓', action: 'DOWN', flex: 1 },
+        { id: 'up', label: '↑', action: 'UP', flex: 1 },
+        { id: 'right', label: '→', action: 'RIGHT', flex: 1 }
+      ]
+    ];
+
+    window.renderOledKeyboard = function renderOledKeyboard(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      window.KEYBOARD_ROWS.forEach((row) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'flex items-stretch gap-1 sm:gap-1.5 flex-1 min-h-[34px]';
+
+        row.forEach((keyDef) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.flex = String(keyDef.flex || 1);
+          btn.className = 'oled-key px-1 py-0.5 overflow-hidden';
+          btn.dataset.keyId = keyDef.id;
+          if (keyDef.toggle) btn.dataset.toggle = keyDef.toggle;
+
+          if (keyDef.isWin) {
+            btn.innerHTML = `
+              <svg class="w-4 h-4 sm:w-5 sm:h-5 fill-white transition-colors" viewBox="0 0 24 24">
+                <path d="M2 4.5L10.5 3.3V11.3H2V4.5ZM11.7 3.1L22 1.7V11.3H11.7V3.1ZM2 12.5H10.5V20.5L2 19.3V12.5ZM11.7 12.5H22V22.1L11.7 20.7V12.5Z"/>
+              </svg>
+            `;
+          } else if (keyDef.main) {
+            const upper = isShift !== isCaps;
+            const displayMain = /^[a-zç]$/.test(keyDef.main)
+              ? (upper ? keyDef.main.toUpperCase() : keyDef.main)
+              : (isShift && keyDef.sub ? keyDef.sub : keyDef.main);
+            const displaySub = /^[a-zç]$/.test(keyDef.main) ? '' : (keyDef.sub || '');
+
+            btn.innerHTML = `
+              ${displaySub ? `<span class="sub-label text-[9px] sm:text-[10px] text-neutral-400 leading-none mb-0.5">${escapeHtml(displaySub)}</span>` : ''}
+              <span class="text-xs sm:text-base font-normal leading-none">${escapeHtml(displayMain)}</span>
+            `;
+          } else {
+            btn.innerHTML = `<span class="text-[10px] sm:text-xs font-normal tracking-wide">${escapeHtml(keyDef.label)}</span>`;
+          }
+
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            btn.classList.add('pressed');
+            handleOledKeyPress(keyDef);
+
+            if (keyDef.action === 'BACKSPACE') {
+              clearTimeout(bkspHoldTimer);
+              clearInterval(bkspRepeatTimer);
+              bkspHoldTimer = setTimeout(() => {
+                bkspRepeatTimer = setInterval(() => handleOledKeyPress(keyDef), 55);
+              }, 360);
+            }
+          });
+
+          const release = () => {
+            btn.classList.remove('pressed');
+            if (keyDef.action === 'BACKSPACE') {
+              clearTimeout(bkspHoldTimer);
+              clearInterval(bkspRepeatTimer);
+            }
+          };
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointerleave', release);
+          btn.addEventListener('pointercancel', release);
+
+          rowEl.appendChild(btn);
+        });
+
+        container.appendChild(rowEl);
+      });
+
+      updateKeyboardToggleVisuals();
+    };
+
+    function updateKeyboardToggleVisuals() {
+      document.querySelectorAll('.oled-key[data-toggle]').forEach((el) => {
+        const t = el.dataset.toggle;
+        const active =
+          (t === 'shift' && isShift) ||
+          (t === 'caps' && isCaps) ||
+          (t === 'ctrl' && isCtrl) ||
+          (t === 'alt' && isAlt);
+        el.classList.toggle('toggle-active', active);
+      });
+
+      const modEl = document.getElementById('kb-mod-indicator');
+      if (modEl) {
+        const activeMods = [];
+        if (isCtrl) activeMods.push('CTRL');
+        if (isAlt) activeMods.push('ALT');
+        if (isShift) activeMods.push('SHIFT');
+        if (isCaps) activeMods.push('CAPS');
+        modEl.textContent = activeMods.join(' + ');
+      }
+    }
+
+    function handleOledKeyPress(keyDef) {
+      if (keyDef.action === 'SHIFT') {
+        isShift = !isShift;
+        playSound('key');
+        rerenderAllKeyboards();
+        return;
+      }
+      if (keyDef.action === 'CAPS') {
+        isCaps = !isCaps;
+        playSound('key');
+        rerenderAllKeyboards();
+        return;
+      }
+      if (keyDef.action === 'CTRL') {
+        isCtrl = !isCtrl;
+        playSound('key');
+        updateKeyboardToggleVisuals();
+        return;
+      }
+      if (keyDef.action === 'ALT') {
+        isAlt = !isAlt;
+        playSound('key');
+        updateKeyboardToggleVisuals();
+        return;
+      }
+
+      playSound(keyDef.action === 'SPACE' ? 'space' : 'key');
+
+      let payload = { type: 'KEY', ctrl: isCtrl, alt: isAlt, shift: isShift };
+
+      if (keyDef.main) {
+        const isLetter = /^[a-zç]$/.test(keyDef.main);
+        const char = isLetter
+          ? ((isShift !== isCaps) ? keyDef.main.toUpperCase() : keyDef.main)
+          : (isShift && keyDef.sub ? keyDef.sub : keyDef.main);
+        payload.char = char;
+      } else {
+        payload.action = keyDef.action;
+      }
+
+      dispatchKeyPayload(payload);
+
+      if (isShift) {
+        isShift = false;
+        rerenderAllKeyboards();
+      }
+      if (isCtrl || isAlt) {
+        isCtrl = false;
+        isAlt = false;
+        updateKeyboardToggleVisuals();
+      }
+    }
+
+    function rerenderAllKeyboards() {
+      if (!document.getElementById('view-keyboard').classList.contains('hidden')) {
+        renderOledKeyboard('keyboard-chassis-standalone');
+      }
+      if (!document.getElementById('embedded-keyboard-dock').classList.contains('hidden')) {
+        renderOledKeyboard('keyboard-chassis-embedded');
+      }
+    }
+
+    function dispatchKeyPayload(payload) {
+      if (appMode === 'screen') {
+        processRemoteKey(payload);
+        return;
+      }
+      if (remoteConn && remoteConn.open) {
+        remoteConn.send(payload);
+      }
+      if (bcChannel) {
+        bcChannel.postMessage(payload);
+      }
+    }
+
+    // =========================================================================
+    // 5. PROCESSAMENTO DE TECLAS RECEBIDAS NO WINDOWS 10
+    // =========================================================================
+    function processRemoteKey(data) {
+      if (!data || data.type !== 'KEY') return;
+
+      if (data.action === 'WIN') {
+        toggleStartMenu();
+        return;
+      }
+      if (data.action === 'ESC') {
+        hideAllPopups();
+        return;
+      }
+      if (data.ctrl && data.char && data.char.toLowerCase() === 's') {
+        saveActiveNotepadFile();
+        return;
+      }
+      if (data.alt && data.action === 'TAB') {
+        cycleActiveWindow();
+        return;
+      }
+      if (data.action === 'F5') {
+        const activeWin = openWindows.find(w => w.id === activeWindowId && w.appId === 'notepad');
+        if (activeWin) notepadInsertDate(activeWin.id);
+        return;
+      }
+
+      const activeWin = openWindows.find(w => w.id === activeWindowId && !w.minimized);
+      if (!activeWin) return;
+
+      if (activeWin.appId === 'notepad') {
+        const ta = document.getElementById(`notepad-ta-${activeWin.id}`);
+        if (!ta) return;
+
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+
+        if (data.char) {
+          ta.value = ta.value.slice(0, start) + data.char + ta.value.slice(end);
+          ta.selectionStart = ta.selectionEnd = start + data.char.length;
+        } else if (data.action === 'SPACE') {
+          ta.value = ta.value.slice(0, start) + ' ' + ta.value.slice(end);
+          ta.selectionStart = ta.selectionEnd = start + 1;
+        } else if (data.action === 'ENTER') {
+          ta.value = ta.value.slice(0, start) + '\n' + ta.value.slice(end);
+          ta.selectionStart = ta.selectionEnd = start + 1;
+        } else if (data.action === 'TAB') {
+          ta.value = ta.value.slice(0, start) + '    ' + ta.value.slice(end);
+          ta.selectionStart = ta.selectionEnd = start + 4;
+        } else if (data.action === 'BACKSPACE') {
+          if (start !== end) {
+            ta.value = ta.value.slice(0, start) + ta.value.slice(end);
+            ta.selectionStart = ta.selectionEnd = start;
+          } else if (start > 0) {
+            ta.value = ta.value.slice(0, start - 1) + ta.value.slice(end);
+            ta.selectionStart = ta.selectionEnd = start - 1;
+          }
+        } else if (data.action === 'LEFT') {
+          ta.selectionStart = ta.selectionEnd = Math.max(0, start - 1);
+        } else if (data.action === 'RIGHT') {
+          ta.selectionStart = ta.selectionEnd = Math.min(ta.value.length, start + 1);
+        }
+
+        handleNotepadInput(activeWin.id);
+        const lines = ta.value.split('\n');
+        syncPreviewBackToKeyboard(lines[lines.length - 1].slice(-60));
+      } else if (activeWin.appId === 'cmd') {
+        const cmdInput = document.getElementById(`cmd-input-${activeWin.id}`);
+        if (!cmdInput) return;
+        if (data.char) cmdInput.value += data.char;
+        else if (data.action === 'SPACE') cmdInput.value += ' ';
+        else if (data.action === 'BACKSPACE') cmdInput.value = cmdInput.value.slice(0, -1);
+        else if (data.action === 'ENTER') executeCmdCommand(activeWin.id);
+      } else if (activeWin.appId === 'calculator') {
+        if (data.char && /^[0-9+\-*/]$/.test(data.char)) {
+          const map = { '*': '×', '/': '÷' };
+          calcPress(activeWin.id, map[data.char] || data.char);
+        } else if (data.action === 'ENTER') {
+          calcPress(activeWin.id, '=');
+        } else if (data.action === 'BACKSPACE') {
+          calcPress(activeWin.id, '⌫');
+        }
+      }
+    }
+
+    function copyWinRoomCode() {
+      const temp = document.createElement('textarea');
+      temp.value = roomCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showWinToast(`Código ${roomCode} copiado para a área de transferência.`);
+    }
+
+    // =========================================================================
+    // 6. SISTEMA DE ARQUIVOS VIRTUAL DO WINDOWS 10 (localStorage)
+    // =========================================================================
+    function initFileSystem() {
+      try {
+        const raw = localStorage.getItem(FS_STORAGE_KEY);
+        virtualFS = raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        virtualFS = null;
+      }
+
+      if (!Array.isArray(virtualFS) || virtualFS.length === 0) {
+        virtualFS = [
+          {
+            id: 'file-welcome',
+            name: 'Bem-vindo ao Windows 10.txt',
+            folder: 'Área de Trabalho',
+            type: 'txt',
+            content: 'Olá! Este é o Windows 10 conectado ao seu Teclado Físico OLED.\r\n\r\nDicas rápidas:\r\n- Pressione a tecla Windows (⊞) no teclado remoto para abrir ou fechar o Menu Iniciar.\r\n- Tudo o que você digitar aqui é salvo automaticamente no armazenamento local do Windows.\r\n- Use Ctrl+S para salvar alterações imediatamente.',
+            updatedAt: Date.now(),
+            deleted: false
+          },
+          {
+            id: 'file-notes',
+            name: 'Anotações.txt',
+            folder: 'Documentos',
+            type: 'txt',
+            content: '',
+            updatedAt: Date.now(),
+            deleted: false
+          }
+        ];
+        saveFileSystem();
+      }
+    }
+
+    function saveFileSystem() {
+      try {
+        localStorage.setItem(FS_STORAGE_KEY, JSON.stringify(virtualFS));
+      } catch (e) {}
+    }
+
+    function loadSettings() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY));
+        if (s) winSettings = { ...winSettings, ...s };
+      } catch (e) {}
+      applyWinSettings();
+    }
+
+    function applyWinSettings() {
+      const desktop = document.getElementById('desktop-area');
+      const root = document.getElementById('view-windows');
+      root.classList.remove('wallpaper-hero', 'wallpaper-oled', 'wallpaper-slate');
+      root.classList.add('wallpaper-' + winSettings.wallpaper);
+      root.style.setProperty('--win-accent', winSettings.accent);
+
+      document.querySelectorAll('.win10-window').forEach(w => {
+        w.classList.toggle('dark-theme', winSettings.darkApps);
+      });
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(winSettings));
+    }
+
+    // =========================================================================
+    // 7. GERENCIADOR DE JANELAS CLÁSSICO DO WINDOWS 10
+    // =========================================================================
+    function openApp(appId, payload = null) {
+      toggleStartMenu(false);
+      hideAllPopups();
+
+      const appMeta = APPS_CATALOG.find(a => a.id === appId) || { id: appId, name: 'Aplicativo', icon: '📄' };
+      const winId = 'win-' + Date.now() + '-' + Math.floor(Math.random() * 999);
+
+      const offset = (openWindows.length % 7) * 26;
+      const isMobile = window.innerWidth < 640;
+
+      const defaultW = appId === 'calculator' ? 320 : (appId === 'settings' ? 680 : 620);
+      const defaultH = appId === 'calculator' ? 460 : (appId === 'paint' ? 450 : 420);
+
+      const winObj = {
+        id: winId,
+        appId: appId,
+        title: payload?.title || appMeta.name,
+        icon: appMeta.icon,
+        x: isMobile ? 8 : Math.min(85 + offset, Math.max(20, window.innerWidth - defaultW - 40)),
+        y: isMobile ? 8 : Math.min(45 + offset, Math.max(20, window.innerHeight - defaultH - 60)),
+        w: isMobile ? window.innerWidth - 16 : defaultW,
+        h: isMobile ? window.innerHeight - 56 : defaultH,
+        minimized: false,
+        maximized: isMobile,
+        fileId: payload?.fileId || null,
+        folder: payload?.folder || 'Documentos'
+      };
+
+      openWindows.push(winObj);
+      renderWindowElement(winObj);
+      focusWindow(winId);
+      renderTaskbar();
+      return winObj;
+    }
+
+    function renderWindowElement(winObj) {
+      const layer = document.getElementById('windows-layer');
+      const el = document.createElement('div');
+      el.id = winObj.id;
+      el.className = `win10-window pointer-events-auto ${winSettings.darkApps ? 'dark-theme' : ''}`;
+      applyWindowGeometry(el, winObj);
+
+      el.addEventListener('mousedown', () => focusWindow(winObj.id));
+
+      // Barra de Título Clássica Windows 10
+      const titlebar = document.createElement('div');
+      titlebar.className = 'win10-titlebar';
+      titlebar.innerHTML = `
+        <div class="flex items-center gap-2 overflow-hidden pointer-events-none">
+          <span class="text-sm">${winObj.icon}</span>
+          <span id="title-text-${winObj.id}" class="text-xs truncate">${winObj.title}</span>
+        </div>
+        <div class="flex items-center h-full">
+          <button type="button" onclick="minimizeWindow('${winObj.id}')" title="Minimizar" class="win10-caption-btn">—</button>
+          <button type="button" onclick="toggleMaximizeWindow('${winObj.id}')" title="Maximizar" class="win10-caption-btn">□</button>
+          <button type="button" onclick="closeWindow('${winObj.id}')" title="Fechar" class="win10-caption-btn close-btn">✕</button>
+        </div>
+      `;
+
+      // Arrastar janela pela barra de título
+      titlebar.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button') || winObj.maximized) return;
+        focusWindow(winObj.id);
+        const startX = e.clientX - winObj.x;
+        const startY = e.clientY - winObj.y;
+
+        const onMove = (ev) => {
+          winObj.x = Math.max(0, Math.min(window.innerWidth - 120, ev.clientX - startX));
+          winObj.y = Math.max(0, Math.min(window.innerHeight - 70, ev.clientY - startY));
+          applyWindowGeometry(el, winObj);
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+
+      // Corpo do Aplicativo
+      const body = document.createElement('div');
+      body.id = `body-${winObj.id}`;
+      body.className = 'flex-1 flex flex-col overflow-hidden relative';
+      body.innerHTML = buildAppHTML(winObj);
+
+      // Alça de redimensionamento
+      const resizer = document.createElement('div');
+      resizer.className = 'win10-resize-handle';
+      resizer.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        if (winObj.maximized) return;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startW = winObj.w;
+        const startH = winObj.h;
+        const onResize = (ev) => {
+          winObj.w = Math.max(280, startW + (ev.clientX - startX));
+          winObj.h = Math.max(200, startH + (ev.clientY - startY));
+          applyWindowGeometry(el, winObj);
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onResize);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onResize);
+        window.addEventListener('mouseup', onUp);
+      });
+
+      el.appendChild(titlebar);
+      el.appendChild(body);
+      el.appendChild(resizer);
+      layer.appendChild(el);
+
+      // Inicializações pós-renderização
+      if (winObj.appId === 'paint') initPaintCanvas(winObj.id);
+      if (winObj.appId === 'notepad') handleNotepadInput(winObj.id);
+    }
+
+    function applyWindowGeometry(el, winObj) {
+      if (winObj.maximized) {
+        el.style.left = '0px';
+        el.style.top = '0px';
+        el.style.width = '100%';
+        el.style.height = '100%';
+      } else {
+        el.style.left = winObj.x + 'px';
+        el.style.top = winObj.y + 'px';
+        el.style.width = winObj.w + 'px';
+        el.style.height = winObj.h + 'px';
+      }
+      el.style.display = winObj.minimized ? 'none' : 'flex';
+    }
+
+    function focusWindow(winId) {
+      activeWindowId = winId;
+      topZIndex++;
+      openWindows.forEach(w => {
+        const el = document.getElementById(w.id);
+        if (!el) return;
+        if (w.id === winId) {
+          w.minimized = false;
+          el.style.display = 'flex';
+          el.style.zIndex = topZIndex;
+          el.classList.remove('inactive');
+        } else {
+          el.classList.add('inactive');
+        }
+      });
+      renderTaskbar();
+    }
+
+    function minimizeWindow(winId) {
+      const w = openWindows.find(x => x.id === winId);
+      if (!w) return;
+      w.minimized = true;
+      const el = document.getElementById(winId);
+      if (el) el.style.display = 'none';
+      if (activeWindowId === winId) activeWindowId = null;
+      renderTaskbar();
+    }
+
+    function minimizeAllWindows() {
+      openWindows.forEach(w => {
+        w.minimized = true;
+        const el = document.getElementById(w.id);
+        if (el) el.style.display = 'none';
+      });
+      activeWindowId = null;
+      renderTaskbar();
+    }
+
+    function toggleMaximizeWindow(winId) {
+      const w = openWindows.find(x => x.id === winId);
+      if (!w) return;
+      w.maximized = !w.maximized;
+      const el = document.getElementById(winId);
+      if (el) applyWindowGeometry(el, w);
+    }
+
+    function closeWindow(winId) {
+      openWindows = openWindows.filter(x => x.id !== winId);
+      const el = document.getElementById(winId);
+      if (el) el.remove();
+      if (activeWindowId === winId) {
+        activeWindowId = openWindows.length ? openWindows[openWindows.length - 1].id : null;
+      }
+      renderTaskbar();
+    }
+
+    function cycleActiveWindow() {
+      if (openWindows.length === 0) return;
+      const idx = openWindows.findIndex(w => w.id === activeWindowId);
+      const next = openWindows[(idx + 1) % openWindows.length];
+      focusWindow(next.id);
+    }
+
+    // =========================================================================
+    // 8. CONTEÚDO DOS APLICATIVOS CLÁSSICOS DO WINDOWS 10
+    // =========================================================================
+    function buildAppHTML(winObj) {
+      switch (winObj.appId) {
+        case 'notepad': return buildNotepadHTML(winObj);
+        case 'explorer':
+        case 'thispc': return buildExplorerHTML(winObj);
+        case 'recycle': return buildRecycleBinHTML(winObj);
+        case 'cmd': return buildCmdHTML(winObj);
+        case 'calculator': return buildCalculatorHTML(winObj);
+        case 'paint': return buildPaintHTML(winObj);
+        case 'settings': return buildSettingsHTML(winObj);
+        default: return `<div class="p-4 text-xs">Aplicativo carregado.</div>`;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // APP 1: BLOCO DE NOTAS (NOTEPAD.EXE AUTÊNTICO DO WINDOWS 10)
+    // -------------------------------------------------------------------------
+    function buildNotepadHTML(winObj) {
+      let file = winObj.fileId ? virtualFS.find(f => f.id === winObj.fileId) : virtualFS.find(f => !f.deleted && f.type === 'txt');
+      if (!file) {
+        file = {
+          id: 'file-' + Date.now(),
+          name: 'Sem título.txt',
+          folder: 'Documentos',
+          type: 'txt',
+          content: '',
+          updatedAt: Date.now(),
+          deleted: false
+        };
+        virtualFS.push(file);
+        saveFileSystem();
+      }
+      winObj.fileId = file.id;
+      winObj.title = `${file.name} - Bloco de Notas`;
+      setTimeout(() => {
+        const tEl = document.getElementById(`title-text-${winObj.id}`);
+        if (tEl) tEl.textContent = winObj.title;
+      }, 0);
+
+      return `
+        <!-- Barra de Menus Clássica do Bloco de Notas -->
+        <div class="h-6 bg-white text-black border-b border-neutral-200 px-1 flex items-center gap-1 text-xs shrink-0 select-none">
+          <button onclick="notepadNewFile('${winObj.id}')" class="px-2 py-0.5 hover:bg-[#e5f3ff] hover:outline hover:outline-1 hover:outline-[#cce8ff]">Arquivo (Novo)</button>
+          <button onclick="notepadSaveAs('${winObj.id}')" class="px-2 py-0.5 hover:bg-[#e5f3ff] hover:outline hover:outline-1 hover:outline-[#cce8ff]">Salvar</button>
+          <button onclick="notepadDownloadTxt('${winObj.id}')" class="px-2 py-0.5 hover:bg-[#e5f3ff] hover:outline hover:outline-1 hover:outline-[#cce8ff]">Exportar .TXT</button>
+          <button onclick="notepadInsertDate('${winObj.id}')" class="px-2 py-0.5 hover:bg-[#e5f3ff] hover:outline hover:outline-1 hover:outline-[#cce8ff]">Hora/Data (F5)</button>
+        </div>
+
+        <!-- Área de Edição Consolas -->
+        <textarea id="notepad-ta-${winObj.id}"
+          oninput="handleNotepadInput('${winObj.id}')"
+          onclick="updateNotepadCursorPos('${winObj.id}')"
+          onkeyup="updateNotepadCursorPos('${winObj.id}')"
+          spellcheck="false"
+          class="flex-1 w-full p-2.5 bg-white text-black consolas text-sm leading-normal resize-none focus:outline-none win-scroll">${escapeHtml(file.content)}</textarea>
+
+        <!-- Barra de Status Inferior Clássica do Windows 10 -->
+        <div class="h-6 bg-[#f0f0f0] text-neutral-700 border-t border-neutral-300 px-3 flex items-center justify-end gap-5 text-[11px] shrink-0 select-none">
+          <span id="notepad-pos-${winObj.id}">Ln 1, Col 1</span>
+          <span>100%</span>
+          <span>Windows (CRLF)</span>
+          <span>UTF-8</span>
+        </div>
+      `;
+    }
+
+    function handleNotepadInput(winId) {
+      const winObj = openWindows.find(w => w.id === winId);
+      const ta = document.getElementById(`notepad-ta-${winId}`);
+      if (!winObj || !ta) return;
+
+      const file = virtualFS.find(f => f.id === winObj.fileId);
+      if (file) {
+        file.content = ta.value;
+        file.updatedAt = Date.now();
+        saveFileSystem();
+      }
+      updateNotepadCursorPos(winId);
+    }
+
+    function updateNotepadCursorPos(winId) {
+      const ta = document.getElementById(`notepad-ta-${winId}`);
+      const posEl = document.getElementById(`notepad-pos-${winId}`);
+      if (!ta || !posEl) return;
+      const pos = ta.selectionStart ?? 0;
+      const before = ta.value.slice(0, pos);
+      const lines = before.split('\n');
+      const ln = lines.length;
+      const col = lines[lines.length - 1].length + 1;
+      posEl.textContent = `Ln ${ln}, Col ${col}`;
+    }
+
+    function notepadNewFile(winId) {
+      const winObj = openWindows.find(w => w.id === winId);
+      if (!winObj) return;
+      const count = virtualFS.filter(f => f.type === 'txt').length + 1;
+      const newFile = {
+        id: 'file-' + Date.now(),
+        name: `Documento_${count}.txt`,
+        folder: 'Documentos',
+        type: 'txt',
+        content: '',
+        updatedAt: Date.now(),
+        deleted: false
+      };
+      virtualFS.push(newFile);
+      saveFileSystem();
+      winObj.fileId = newFile.id;
+      const ta = document.getElementById(`notepad-ta-${winId}`);
+      if (ta) ta.value = '';
+      const tEl = document.getElementById(`title-text-${winId}`);
+      if (tEl) tEl.textContent = `${newFile.name} - Bloco de Notas`;
+      updateNotepadCursorPos(winId);
+      refreshAllExplorers();
+    }
+
+    function notepadSaveAs(winId) {
+      const winObj = openWindows.find(w => w.id === winId);
+      if (!winObj) return;
+      const file = virtualFS.find(f => f.id === winObj.fileId);
+      if (!file) return;
+      saveFileSystem();
+      refreshAllExplorers();
+      showWinToast(`Arquivo "${file.name}" salvo em ${file.folder}.`);
+    }
+
+    function saveActiveNotepadFile() {
+      const activeWin = openWindows.find(w => w.id === activeWindowId && w.appId === 'notepad');
+      if (activeWin) notepadSaveAs(activeWin.id);
+    }
+
+    function notepadDownloadTxt(winId) {
+      const winObj = openWindows.find(w => w.id === winId);
+      const file = virtualFS.find(f => f.id === winObj?.fileId);
+      if (!file) return;
+      const blob = new Blob([file.content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name.endsWith('.txt') ? file.name : file.name + '.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function notepadInsertDate(winId) {
+      const ta = document.getElementById(`notepad-ta-${winId}`);
+      if (!ta) return;
+      const now = new Date();
+      const stamp = `${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} ${now.toLocaleDateString('pt-BR')}`;
+      ta.value += stamp;
+      handleNotepadInput(winId);
+    }
+
+    // -------------------------------------------------------------------------
+    // APP 2: EXPLORADOR DE ARQUIVOS (FILE EXPLORER WINDOWS 10)
+    // -------------------------------------------------------------------------
+    function buildExplorerHTML(winObj) {
+      const folder = winObj.folder || 'Área de Trabalho';
+      return `
+        <!-- Faixa de Opções (Ribbon) Clássica -->
+        <div class="bg-[#f5f6f7] text-black border-b border-neutral-300 px-3 py-1.5 flex items-center gap-3 text-xs shrink-0 select-none">
+          <button onclick="explorerCreateFile('${winObj.id}')" class="px-2.5 py-1 bg-white border border-neutral-300 hover:border-[#0078d7] flex items-center gap-1.5">
+            <span>📄</span> Novo Documento (.txt)
+          </button>
+          <button onclick="explorerCreateFolder('${winObj.id}')" class="px-2.5 py-1 bg-white border border-neutral-300 hover:border-[#0078d7] flex items-center gap-1.5">
+            <span>📁</span> Nova Pasta
+          </button>
+        </div>
+
+        <!-- Barra de Endereço -->
+        <div class="h-8 bg-white text-black border-b border-neutral-200 px-2 flex items-center gap-2 text-xs shrink-0">
+          <button onclick="explorerSetFolder('${winObj.id}', 'Área de Trabalho')" class="px-1.5 py-0.5 hover:bg-neutral-200">↑</button>
+          <div id="exp-path-${winObj.id}" class="flex-1 border border-neutral-300 px-2 py-0.5 bg-white text-neutral-700 truncate">
+            Este Computador &gt; ${folder}
+          </div>
+        </div>
+
+        <!-- Corpo: Painel de Navegação Esquerdo + Lista de Arquivos -->
+        <div class="flex-1 flex overflow-hidden bg-white text-black">
+          <div class="w-40 border-r border-neutral-200 p-2 text-xs space-y-1 shrink-0 select-none bg-[#fafafa]">
+            <div class="text-[10px] font-semibold text-neutral-500 uppercase px-1">Acesso Rápido</div>
+            <button onclick="explorerSetFolder('${winObj.id}', 'Área de Trabalho')" class="w-full text-left px-2 py-1 hover:bg-[#e5f3ff] flex items-center gap-1.5">🖥️ Área de Trabalho</button>
+            <button onclick="explorerSetFolder('${winObj.id}', 'Documentos')" class="w-full text-left px-2 py-1 hover:bg-[#e5f3ff] flex items-center gap-1.5">📄 Documentos</button>
+            <button onclick="explorerSetFolder('${winObj.id}', 'Imagens')" class="w-full text-left px-2 py-1 hover:bg-[#e5f3ff] flex items-center gap-1.5">🖼️ Imagens</button>
+            <div class="text-[10px] font-semibold text-neutral-500 uppercase px-1 pt-2">Este Computador</div>
+            <button onclick="explorerSetFolder('${winObj.id}', 'Disco Local (C:)')" class="w-full text-left px-2 py-1 hover:bg-[#e5f3ff] flex items-center gap-1.5">💽 Disco Local (C:)</button>
+          </div>
+
+          <div id="exp-files-${winObj.id}" class="flex-1 p-3 overflow-y-auto win-scroll grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 content-start">
+            ${renderExplorerItemsHTML(winObj.id, folder)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExplorerItemsHTML(winId, folder) {
+      const items = virtualFS.filter(f => !f.deleted && f.folder === folder);
+      if (items.length === 0) {
+        return `<div class="col-span-full text-xs text-neutral-400 text-center py-10">Esta pasta está vazia.</div>`;
+      }
+      return items.map(item => `
+        <div ondblclick="openVirtualItem('${item.id}')"
+          class="group p-2 border border-transparent hover:bg-[#e5f3ff] hover:border-[#cce8ff] flex flex-col items-center text-center cursor-default relative">
+          <span class="text-3xl mb-1">${item.type === 'folder' ? '📁' : '📝'}</span>
+          <span class="text-xs text-neutral-800 break-all line-clamp-2">${escapeHtml(item.name)}</span>
+          <button onclick="event.stopPropagation(); moveFileToTrash('${item.id}')" title="Excluir para Lixeira"
+            class="opacity-0 group-hover:opacity-100 absolute top-1 right-1 text-[10px] px-1 bg-red-600 text-white">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function explorerSetFolder(winId, folder) {
+      const w = openWindows.find(x => x.id === winId);
+      if (!w) return;
+      w.folder = folder;
+      const pEl = document.getElementById(`exp-path-${winId}`);
+      const fEl = document.getElementById(`exp-files-${winId}`);
+      if (pEl) pEl.textContent = `Este Computador > ${folder}`;
+      if (fEl) fEl.innerHTML = renderExplorerItemsHTML(winId, folder);
+    }
+
+    function explorerCreateFile(winId) {
+      const w = openWindows.find(x => x.id === winId);
+      const folder = w?.folder || 'Documentos';
+      const count = virtualFS.length + 1;
+      virtualFS.push({
+        id: 'file-' + Date.now(),
+        name: `Novo Documento (${count}).txt`,
+        folder,
+        type: 'txt',
+        content: '',
+        updatedAt: Date.now(),
+        deleted: false
+      });
+      saveFileSystem();
+      refreshAllExplorers();
+      renderDesktopIcons();
+    }
+
+    function explorerCreateFolder(winId) {
+      const w = openWindows.find(x => x.id === winId);
+      const folder = w?.folder || 'Documentos';
+      const count = virtualFS.filter(f => f.type === 'folder').length + 1;
+      virtualFS.push({
+        id: 'folder-' + Date.now(),
+        name: `Nova Pasta (${count})`,
+        folder,
+        type: 'folder',
+        content: '',
+        updatedAt: Date.now(),
+        deleted: false
+      });
+      saveFileSystem();
+      refreshAllExplorers();
+      renderDesktopIcons();
+    }
+
+    function openVirtualItem(itemId) {
+      const item = virtualFS.find(f => f.id === itemId);
+      if (!item) return;
+      if (item.type === 'folder') {
+        openExplorerAt(item.name);
+      } else {
+        openApp('notepad', { fileId: item.id, title: item.name });
+      }
+    }
+
+    function openExplorerAt(folderName) {
+      openApp('explorer', { folder: folderName, title: folderName });
+    }
+
+    function moveFileToTrash(itemId) {
+      const item = virtualFS.find(f => f.id === itemId);
+      if (!item) return;
+      item.deleted = true;
+      saveFileSystem();
+      refreshAllExplorers();
+      renderDesktopIcons();
+      showWinToast(`"${item.name}" movido para a Lixeira.`);
+    }
+
+    function refreshAllExplorers() {
+      openWindows.forEach(w => {
+        if (w.appId === 'explorer' || w.appId === 'thispc') {
+          explorerSetFolder(w.id, w.folder || 'Área de Trabalho');
+        } else if (w.appId === 'recycle') {
+          const body = document.getElementById(`body-${w.id}`);
+          if (body) body.innerHTML = buildRecycleBinHTML(w);
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // APP 3: LIXEIRA (RECYCLE BIN)
+    // -------------------------------------------------------------------------
+    function buildRecycleBinHTML(winObj) {
+      const trash = virtualFS.filter(f => f.deleted);
+      return `
+        <div class="bg-[#f5f6f7] text-black border-b border-neutral-300 px-3 py-1.5 flex items-center gap-2 text-xs shrink-0">
+          <button onclick="emptyRecycleBin()" class="px-2.5 py-1 bg-white border border-neutral-300 hover:border-[#0078d7]">Esvaziar Lixeira</button>
+          <button onclick="restoreAllTrash()" class="px-2.5 py-1 bg-white border border-neutral-300 hover:border-[#0078d7]">Restaurar todos os itens</button>
+        </div>
+        <div class="flex-1 bg-white text-black p-4 overflow-y-auto">
+          ${trash.length === 0
+            ? '<div class="text-xs text-neutral-400 text-center py-12">Esta pasta está vazia.</div>'
+            : trash.map(t => `
+              <div class="flex items-center justify-between py-1.5 px-2 border-b border-neutral-100 text-xs">
+                <span>${t.type === 'folder' ? '📁' : '📝'} ${escapeHtml(t.name)}</span>
+                <button onclick="restoreTrashItem('${t.id}')" class="px-2 py-0.5 bg-[#0078d7] text-white">Restaurar</button>
+              </div>
+            `).join('')
+          }
+        </div>
+      `;
+    }
+
+    function restoreTrashItem(id) {
+      const item = virtualFS.find(f => f.id === id);
+      if (item) item.deleted = false;
+      saveFileSystem();
+      refreshAllExplorers();
+      renderDesktopIcons();
+    }
+
+    function restoreAllTrash() {
+      virtualFS.forEach(f => f.deleted = false);
+      saveFileSystem();
+      refreshAllExplorers();
+      renderDesktopIcons();
+    }
+
+    function emptyRecycleBin() {
+      virtualFS = virtualFS.filter(f => !f.deleted);
+      saveFileSystem();
+      refreshAllExplorers();
+    }
+
+    // -------------------------------------------------------------------------
+    // APP 4: PROMPT DE COMANDO (CMD.EXE CLÁSSICO)
+    // -------------------------------------------------------------------------
+    function buildCmdHTML(winObj) {
+      return `
+        <div id="cmd-screen-${winObj.id}" onclick="document.getElementById('cmd-input-${winObj.id}').focus()"
+          class="flex-1 bg-[#0c0c0c] text-[#cccccc] consolas text-xs sm:text-sm p-2.5 overflow-y-auto dark-scroll">
+          <div>Microsoft Windows [versão 10.0.19045.4291]</div>
+          <div class="mb-3">(c) Microsoft Corporation. Todos os direitos reservados.</div>
+          <div id="cmd-history-${winObj.id}" class="space-y-1 whitespace-pre-wrap"></div>
+          <div class="flex items-center mt-1">
+            <span class="mr-1.5 shrink-0">C:\\Users\\Usuario&gt;</span>
+            <input id="cmd-input-${winObj.id}" type="text" autocomplete="off"
+              onkeydown="if(event.key==='Enter') executeCmdCommand('${winObj.id}')"
+              class="flex-1 bg-transparent text-[#cccccc] focus:outline-none consolas">
+          </div>
+        </div>
+      `;
+    }
+
+    function executeCmdCommand(winId) {
+      const input = document.getElementById(`cmd-input-${winId}`);
+      const history = document.getElementById(`cmd-history-${winId}`);
+      const screen = document.getElementById(`cmd-screen-${winId}`);
+      if (!input || !history) return;
+
+      const raw = input.value.trim();
+      const cmd = raw.toLowerCase();
+      input.value = '';
+
+      const line = document.createElement('div');
+      line.textContent = `C:\\Users\\Usuario>${raw}`;
+      history.appendChild(line);
+
+      const out = document.createElement('div');
+      out.className = 'mb-2';
+
+      if (cmd === 'cls') {
+        history.innerHTML = '';
+        return;
+      } else if (cmd === 'help') {
+        out.textContent = 'Comandos disponíveis:\nDIR         Lista os arquivos salvos no sistema.\nVER         Exibe a versão do Windows.\nIPCONFIG    Mostra o código de pareamento P2P.\nNOTEPAD     Abre o Bloco de Notas.\nCALC        Abre a Calculadora.\nCLS         Limpa a tela.\nEXIT        Fecha o Prompt de Comando.';
+      } else if (cmd === 'ver') {
+        out.textContent = '\nMicrosoft Windows [versão 10.0.19045.4291]';
+      } else if (cmd === 'dir') {
+        const files = virtualFS.filter(f => !f.deleted);
+        out.textContent = ' Pasta de C:\\Users\\Usuario\n\n' + files.map(f => `09/12/2026  22:07    ${f.type === 'folder' ? '<DIR>     ' : String(f.content.length).padStart(10, ' ')} ${f.name}`).join('\n');
+      } else if (cmd === 'ipconfig') {
+        out.textContent = `\nConfiguração de Rede P2P OLED Deck:\n   Código da Tela . . . . . . . . . : ${roomCode}\n   Status WebRTC . . . . . . . . . : ${remoteConn && remoteConn.open ? 'Conectado' : 'Aguardando Teclado'}`;
+      } else if (cmd === 'notepad') {
+        openApp('notepad');
+        out.textContent = 'Iniciando notepad.exe...';
+      } else if (cmd === 'calc') {
+        openApp('calculator');
+        out.textContent = 'Iniciando calc.exe...';
+      } else if (cmd === 'exit') {
+        closeWindow(winId);
+        return;
+      } else if (cmd.startsWith('echo ')) {
+        out.textContent = raw.slice(5);
+      } else if (raw !== '') {
+        out.textContent = `'${raw.split(' ')[0]}' não é reconhecido como um comando interno ou externo.`;
+      }
+
+      if (out.textContent) history.appendChild(out);
+      screen.scrollTop = screen.scrollHeight;
+    }
+
+    // -------------------------------------------------------------------------
+    // APP 5: CALCULADORA PADRÃO DO WINDOWS 10
+    // -------------------------------------------------------------------------
+    const calcStates = {};
+
+    function buildCalculatorHTML(winObj) {
+      calcStates[winObj.id] = { current: '0', prev: null, op: null, resetNext: false };
+      const keys = [
+        '%', 'CE', 'C', '⌫',
+        '1/x', 'x²', '√x', '÷',
+        '7', '8', '9', '×',
+        '4', '5', '6', '-',
+        '1', '2', '3', '+',
+        '±', '0', ',', '='
+      ];
+
+      return `
+        <div class="flex-1 bg-[#f3f3f3] text-black flex flex-col p-2 select-none">
+          <div class="text-xs font-semibold px-1 mb-1">Padrão</div>
+          <div class="text-right px-2 py-3 bg-[#f3f3f3]">
+            <div id="calc-sub-${winObj.id}" class="text-xs text-neutral-500 h-4"></div>
+            <div id="calc-disp-${winObj.id}" class="text-3xl font-semibold tracking-tight truncate">0</div>
+          </div>
+          <div class="flex-1 grid grid-cols-4 gap-1">
+            ${keys.map(k => {
+              const isNum = /^[0-9,±]$/.test(k);
+              const isEq = k === '=';
+              const bg = isEq ? 'bg-[#0078d7] text-white hover:bg-[#1084e0]' : (isNum ? 'bg-white font-semibold hover:bg-neutral-200' : 'bg-[#f9f9f9] hover:bg-neutral-200');
+              return `<button type="button" onclick="calcPress('${winObj.id}', '${k}')" class="${bg} border border-neutral-200/80 text-sm flex items-center justify-center">${k}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function calcPress(winId, key) {
+      const st = calcStates[winId];
+      if (!st) return;
+
+      if (/^[0-9]$/.test(key)) {
+        if (st.current === '0' || st.resetNext) {
+          st.current = key;
+          st.resetNext = false;
+        } else {
+          st.current += key;
+        }
+      } else if (key === ',') {
+        if (!st.current.includes('.')) st.current += '.';
+      } else if (key === 'C' || key === 'CE') {
+        st.current = '0'; st.prev = null; st.op = null;
+      } else if (key === '⌫') {
+        st.current = st.current.length > 1 ? st.current.slice(0, -1) : '0';
+      } else if (key === '±') {
+        st.current = String(parseFloat(st.current) * -1);
+      } else if (['+', '-', '×', '÷'].includes(key)) {
+        st.prev = parseFloat(st.current);
+        st.op = key;
+        st.resetNext = true;
+      } else if (key === '=' && st.op && st.prev !== null) {
+        const cur = parseFloat(st.current);
+        let res = cur;
+        if (st.op === '+') res = st.prev + cur;
+        if (st.op === '-') res = st.prev - cur;
+        if (st.op === '×') res = st.prev * cur;
+        if (st.op === '÷') res = cur !== 0 ? st.prev / cur : 'Erro';
+        st.current = String(res);
+        st.prev = null;
+        st.op = null;
+        st.resetNext = true;
+      }
+
+      const disp = document.getElementById(`calc-disp-${winId}`);
+      const sub = document.getElementById(`calc-sub-${winId}`);
+      if (disp) disp.textContent = st.current.replace('.', ',');
+      if (sub) sub.textContent = st.op ? `${st.prev} ${st.op}` : '';
+    }
+
+    // -------------------------------------------------------------------------
+    // APP 6: PAINT CLÁSSICO DO WINDOWS 10
+    // -------------------------------------------------------------------------
+    const paintState = {};
+
+    function buildPaintHTML(winObj) {
+      paintState[winObj.id] = { color: '#000000', size: 3, drawing: false };
+      const colors = ['#000000', '#7f7f7f', '#880015', '#ed1c24', '#ff7f27', '#fff200', '#22b14c', '#00a2e8', '#3f48cc', '#a349a4', '#ffffff'];
+
+      return `
+        <div class="bg-[#f5f6f7] text-black border-b border-neutral-300 px-3 py-1.5 flex flex-wrap items-center gap-3 text-xs shrink-0">
+          <div class="flex items-center gap-1">
+            ${colors.map(c => `<button onclick="paintSetColor('${winObj.id}', '${c}')" style="background:${c}" class="w-4 h-4 border border-neutral-400"></button>`).join('')}
+          </div>
+          <select onchange="paintState['${winObj.id}'].size = Number(this.value)" class="border border-neutral-300 bg-white px-1 py-0.5">
+            <option value="2">Fino (2px)</option>
+            <option value="4" selected>Médio (4px)</option>
+            <option value="10">Grosso (10px)</option>
+          </select>
+          <button onclick="paintClear('${winObj.id}')" class="px-2 py-0.5 bg-white border border-neutral-300 hover:border-[#0078d7]">Limpar Tela</button>
+        </div>
+        <div class="flex-1 bg-[#cfd6e5] p-3 overflow-auto flex items-start justify-start">
+          <canvas id="paint-canvas-${winObj.id}" width="640" height="360" class="bg-white shadow border border-neutral-400 cursor-crosshair"></canvas>
+        </div>
+      `;
+    }
+
+    function initPaintCanvas(winId) {
+      const canvas = document.getElementById(`paint-canvas-${winId}`);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const getPos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      };
+
+      canvas.addEventListener('pointerdown', (e) => {
+        paintState[winId].drawing = true;
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!paintState[winId]?.drawing) return;
+        const p = getPos(e);
+        ctx.strokeStyle = paintState[winId].color;
+        ctx.lineWidth = paintState[winId].size;
+        ctx.lineCap = 'round';
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      });
+      window.addEventListener('pointerup', () => {
+        if (paintState[winId]) paintState[winId].drawing = false;
+      });
+    }
+
+    function paintSetColor(winId, c) {
+      if (paintState[winId]) paintState[winId].color = c;
+    }
+
+    function paintClear(winId) {
+      const canvas = document.getElementById(`paint-canvas-${winId}`);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // -------------------------------------------------------------------------
+    // APP 7: CONFIGURAÇÕES DO WINDOWS 10 (PERSONALIZAÇÃO & PAREAMENTO)
+    // -------------------------------------------------------------------------
+    function buildSettingsHTML() {
+      return `
+        <div class="flex-1 flex bg-white text-black overflow-hidden">
+          <div class="w-44 bg-[#f2f2f2] border-r border-neutral-200 p-3 text-xs space-y-1 shrink-0">
+            <div class="font-semibold text-sm mb-3">Configurações</div>
+            <div class="px-2 py-1.5 bg-[#0078d7] text-white">🎨 Personalização & Tela</div>
+            <div onclick="exitToSetup()" class="px-2 py-1.5 hover:bg-neutral-200 cursor-pointer">🔄 Trocar Papel do Aparelho</div>
+          </div>
+
+          <div class="flex-1 p-5 overflow-y-auto space-y-5 text-xs">
+            <div>
+              <h3 class="text-base font-normal mb-2">Tela de Fundo da Área de Trabalho</h3>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="setWallpaper('hero')" class="px-3 py-2 border border-neutral-300 hover:border-[#0078d7] bg-[#002b4d] text-white">Windows 10 Hero</button>
+                <button onclick="setWallpaper('oled')" class="px-3 py-2 border border-neutral-300 hover:border-[#0078d7] bg-black text-white">Preto Puro OLED</button>
+                <button onclick="setWallpaper('slate')" class="px-3 py-2 border border-neutral-300 hover:border-[#0078d7] bg-[#1b1b1c] text-white">Cinza Escuro</button>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-base font-normal mb-2">Cor de Destaque (Accent Color)</h3>
+              <div class="flex gap-2">
+                ${['#0078d7', '#107c10', '#e81123', '#744da9', '#ff8c00', '#000000'].map(col => `
+                  <button onclick="setAccentColor('${col}')" style="background:${col}" class="w-7 h-7 border border-neutral-400"></button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-neutral-200">
+              <h3 class="text-base font-normal mb-1">Conexão Teclado Físico OLED</h3>
+              <p class="text-neutral-600 mb-2">Código desta Tela Windows 10 para conectar seu celular como teclado:</p>
+              <div class="inline-flex items-center gap-3 px-3 py-2 bg-black text-white mono">
+                <span class="text-base font-bold tracking-widest">${roomCode}</span>
+                <button onclick="copyWinRoomCode()" class="px-2 py-0.5 bg-[#0078d7] text-xs font-sans">Copiar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setWallpaper(wp) {
+      winSettings.wallpaper = wp;
+      applyWinSettings();
+    }
+
+    function setAccentColor(col) {
+      winSettings.accent = col;
+      applyWinSettings();
+    }
+
+    function cycleWallpaper() {
+      const order = ['hero', 'oled', 'slate'];
+      const next = order[(order.indexOf(winSettings.wallpaper) + 1) % order.length];
+      setWallpaper(next);
+    }
+
+    // =========================================================================
+    // 9. ÁREA DE TRABALHO, BARRA DE TAREFAS, MENU INICIAR E RELÓGIO
+    // =========================================================================
+    function renderDesktopIcons() {
+      const grid = document.getElementById('desktop-icons-grid');
+      if (!grid) return;
+
+      const systemIcons = [
+        { id: 'icon-thispc', name: 'Este Computador', icon: '💻', action: () => openApp('thispc', { folder: 'Área de Trabalho', title: 'Este Computador' }) },
+        { id: 'icon-recycle', name: 'Lixeira', icon: '🗑️', action: () => openApp('recycle') },
+        { id: 'icon-notepad', name: 'Bloco de Notas', icon: '📝', action: () => openApp('notepad') },
+        { id: 'icon-explorer', name: 'Explorador de Arquivos', icon: '📁', action: () => openApp('explorer') },
+        { id: 'icon-cmd', name: 'Prompt de Comando', icon: '⬛', action: () => openApp('cmd') },
+        { id: 'icon-calc', name: 'Calculadora', icon: '🧮', action: () => openApp('calculator') },
+        { id: 'icon-paint', name: 'Paint', icon: '🎨', action: () => openApp('paint') },
+        { id: 'icon-settings', name: 'Configurações', icon: '⚙️', action: () => openApp('settings') }
+      ];
+
+      const desktopFiles = virtualFS
+        .filter(f => !f.deleted && f.folder === 'Área de Trabalho')
+        .map(f => ({
+          id: 'icon-' + f.id,
+          name: f.name,
+          icon: f.type === 'folder' ? '📁' : '📄',
+          action: () => openVirtualItem(f.id)
+        }));
+
+      const all = [...systemIcons, ...desktopFiles];
+      grid.innerHTML = '';
+
+      all.forEach(item => {
+        const el = document.createElement('div');
+        el.className = `desktop-icon ${selectedDesktopIcon === item.id ? 'selected' : ''}`;
+        el.innerHTML = `
+          <div class="text-3xl leading-none drop-shadow">${item.icon}</div>
+          <div class="desktop-icon-label">${escapeHtml(item.name)}</div>
+        `;
+        el.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          selectedDesktopIcon = item.id;
+          renderDesktopIcons();
+        });
+        el.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          item.action();
+        });
+        grid.appendChild(el);
+      });
+    }
+
+    function renderStartMenuApps() {
+      const list = document.getElementById('start-app-list');
+      if (!list) return;
+      list.innerHTML = APPS_CATALOG.map(app => `
+        <button onclick="openApp('${app.id}'); toggleStartMenu(false)"
+          class="w-full px-2 py-1.5 hover:bg-white/10 flex items-center gap-2.5 text-left text-white">
+          <span class="w-6 h-6 bg-[#0078d7] flex items-center justify-center text-xs shrink-0">${app.icon}</span>
+          <span class="truncate">${app.name}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderTaskbar() {
+      const container = document.getElementById('taskbar-apps-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      openWindows.forEach(w => {
+        const isActive = w.id === activeWindowId && !w.minimized;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `taskbar-app-item ${isActive ? 'active' : ''}`;
+        btn.innerHTML = `
+          <span class="text-sm shrink-0">${w.icon}</span>
+          <span class="truncate hidden sm:inline">${escapeHtml(w.title)}</span>
+        `;
+        btn.onclick = () => {
+          if (isActive) minimizeWindow(w.id);
+          else focusWindow(w.id);
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function toggleStartMenu(forceState = null) {
+      const menu = document.getElementById('start-menu');
+      if (!menu) return;
+      const shouldShow = forceState !== null ? forceState : menu.classList.contains('hidden');
+      hideAllPopups();
+      menu.classList.toggle('hidden', !shouldShow);
+    }
+
+    function toggleTrayPopup(forceState = null) {
+      const pop = document.getElementById('tray-pairing-popup');
+      if (!pop) return;
+      const show = forceState !== null ? forceState : pop.classList.contains('hidden');
+      hideAllPopups();
+      pop.classList.toggle('hidden', !show);
+    }
+
+    function toggleVolumePopup() {
+      const pop = document.getElementById('tray-volume-popup');
+      if (!pop) return;
+      const show = pop.classList.contains('hidden');
+      hideAllPopups();
+      pop.classList.toggle('hidden', !show);
+    }
+
+    function toggleActionCenter(forceState = null) {
+      const panel = document.getElementById('action-center-panel');
+      if (!panel) return;
+      const show = forceState !== null ? forceState : panel.classList.contains('hidden');
+      hideAllPopups();
+      panel.classList.toggle('hidden', !show);
+    }
+
+    function toggleEmbeddedKeyboard(forceState = null) {
+      const dock = document.getElementById('embedded-keyboard-dock');
+      if (!dock) return;
+      const show = forceState !== null ? forceState : dock.classList.contains('hidden');
+      dock.classList.toggle('hidden', !show);
+      if (show) renderOledKeyboard('keyboard-chassis-embedded');
+    }
+
+    function hideAllPopups() {
+      ['start-menu', 'tray-pairing-popup', 'tray-volume-popup', 'action-center-panel', 'desktop-context-menu'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+    }
+
+    function handleDesktopMouseDown(e) {
+      if (e.target.id === 'desktop-area' || e.target.id === 'desktop-icons-grid') {
+        selectedDesktopIcon = null;
+        renderDesktopIcons();
+      }
+      hideAllPopups();
+    }
+
+    function handleDesktopContextMenu(e) {
+      e.preventDefault();
+      hideAllPopups();
+      const menu = document.getElementById('desktop-context-menu');
+      menu.innerHTML = `
+        <div onclick="renderDesktopIcons(); hideAllPopups()" class="win10-context-item">Atualizar</div>
+        <div class="win10-context-sep"></div>
+        <div onclick="createDesktopTextFile(); hideAllPopups()" class="win10-context-item">Novo &gt; Documento de Texto</div>
+        <div onclick="createDesktopFolder(); hideAllPopups()" class="win10-context-item">Novo &gt; Pasta</div>
+        <div class="win10-context-sep"></div>
+        <div onclick="toggleEmbeddedKeyboard(); hideAllPopups()" class="win10-context-item">Abrir Teclado OLED</div>
+        <div onclick="openApp('settings'); hideAllPopups()" class="win10-context-item">Personalizar</div>
+      `;
+      menu.style.left = Math.min(e.clientX, window.innerWidth - 225) + 'px';
+      menu.style.top = Math.min(e.clientY, window.innerHeight - 210) + 'px';
+      menu.classList.remove('hidden');
+    }
+
+    function createDesktopTextFile() {
+      const count = virtualFS.length + 1;
+      const file = {
+        id: 'file-' + Date.now(),
+        name: `Novo Documento (${count}).txt`,
+        folder: 'Área de Trabalho',
+        type: 'txt',
+        content: '',
+        updatedAt: Date.now(),
+        deleted: false
+      };
+      virtualFS.push(file);
+      saveFileSystem();
+      renderDesktopIcons();
+      refreshAllExplorers();
+      openApp('notepad', { fileId: file.id, title: file.name });
+    }
+
+    function createDesktopFolder() {
+      const count = virtualFS.filter(f => f.type === 'folder').length + 1;
+      virtualFS.push({
+        id: 'folder-' + Date.now(),
+        name: `Nova Pasta (${count})`,
+        folder: 'Área de Trabalho',
+        type: 'folder',
+        content: '',
+        updatedAt: Date.now(),
+        deleted: false
+      });
+      saveFileSystem();
+      renderDesktopIcons();
+      refreshAllExplorers();
+    }
+
+    function handleTaskbarSearch(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return;
+      if (q.includes('bloco') || q.includes('nota')) openApp('notepad');
+      else if (q.includes('calc')) openApp('calculator');
+      else if (q.includes('cmd') || q.includes('prompt')) openApp('cmd');
+      else if (q.includes('paint')) openApp('paint');
+      else if (q.includes('config')) openApp('settings');
+      else openApp('explorer');
+      document.getElementById('taskbar-search-input').value = '';
+    }
+
+    function showWinToast(text) {
+      winNotifications.unshift({ text, time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) });
+      const list = document.getElementById('action-notifications-list');
+      if (list) {
+        list.innerHTML = winNotifications.map(n => `
+          <div class="p-2.5 bg-[#252525] border border-white/10 text-xs">
+            <div class="flex justify-between text-[10px] text-neutral-400 mb-1">
+              <span>Sistema Windows</span>
+              <span>${n.time}</span>
+            </div>
+            <div>${escapeHtml(n.text)}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function clearWinNotifications() {
+      winNotifications = [];
+      const list = document.getElementById('action-notifications-list');
+      if (list) list.innerHTML = '<div class="text-xs text-neutral-400 text-center py-8">Nenhuma notificação nova</div>';
+    }
+
+    function startClock() {
+      const update = () => {
+        const now = new Date();
+        const tEl = document.getElementById('win-clock-time');
+        const dEl = document.getElementById('win-clock-date');
+        if (tEl) tEl.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        if (dEl) dEl.textContent = now.toLocaleDateString('pt-BR');
+      };
+      update();
+      setInterval(update, 10000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    // Suporte a tecla Windows / Meta caso use teclado físico no navegador
+    window.addEventListener('keydown', (e) => {
+      if (appMode === 'screen' && (e.key === 'Meta' || e.key === 'OS')) {
+        e.preventDefault();
+        toggleStartMenu();
+      }
+    });
+  </script>
+</body>
+</html>
