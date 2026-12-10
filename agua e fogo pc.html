@@ -52,7 +52,7 @@ kbd{background:#0006;border:1px solid #fff4;border-radius:4px;padding:1px 6px;fo
   </div>
   <div id="rot">Gire o celular para o modo horizontal para jogar.</div>
   <div id="hud">
-   <b id="lvname"></b><button id="rs">Reiniciar (R)</button><button id="mn">Menu</button>
+   <b id="lvname"></b><button id="rs">Reiniciar (R)</button><button id="mn">Menu</button><button id="fs">Tela cheia</button>
   </div>
   <div id="menu">
    <div class="box">
@@ -254,6 +254,14 @@ document.querySelectorAll('.tb').forEach(b=>{
  b.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,off));
  b.addEventListener('contextmenu',e=>e.preventDefault());});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+
+const fsb=document.getElementById('fs'),de=document.documentElement;
+const inFs=()=>document.fullscreenElement||document.webkitFullscreenElement;
+fsb.onclick=()=>{if(inFs()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}
+ else{const r=de.requestFullscreen||de.webkitRequestFullscreen;if(r){const q=r.call(de);q&&q.catch&&q.catch(()=>{fsb.textContent='Indisponível';setTimeout(()=>fsb.textContent='Tela cheia',1500);});
+  try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}}};
+['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,()=>{fsb.textContent=inFs()?'Sair da tela cheia':'Tela cheia';fit();}));
+addEventListener('keydown',e=>{if(e.code==='KeyF'&&state!=='menu')fsb.click();});
 addEventListener('resize',fit);fit();requestAnimationFrame(loop);
 </script>
  </body>
