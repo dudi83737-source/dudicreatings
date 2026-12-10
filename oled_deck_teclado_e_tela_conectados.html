@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>OLED Deck — Teclado & Tela Sincronizados</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PeerJS para conexão P2P real entre celular e tablet sem precisar de servidor -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- Fonte Monospace & Sans Minimalista -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Estilização fiel ao teclado da imagem de referência */
+    .oled-key {
+      background-color: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: 6px;
+      color: #f3f4f6;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.04s ease, background-color 0.06s ease, box-shadow 0.08s ease, border-color 0.08s ease;
+      touch-action: manipulation;
+    }
+
+    .oled-key:hover {
+      border-color: #ffffff;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.18);
+    }
+
+    .oled-key:active,
+    .oled-key.pressed {
+      background-color: #ffffff !important;
+      color: #000000 !important;
+      border-color: #ffffff !important;
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.85);
+      transform: scale(0.96);
+    }
+
+    .oled-key.pressed .sub-label,
+    .oled-key:active .sub-label {
+      color: #222222 !important;
+    }
+
+    .oled-key.toggle-active {
+      background-color: rgba(255, 255, 255, 0.22);
+      border-color: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+    }
+
+    .oled-key.toggle-active::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      width: 4px;
+      height: 4px;
+      border-radius: 9999px;
+      background-color: #ffffff;
+      box-shadow: 0 0 6px #ffffff;
+    }
+
+    /* Scrollbar discreta OLED */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #333333;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #666666;
+    }
+
+    /* Cursor piscante estilo terminal OLED */
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .oled-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.2em;
+      background-color: #ffffff;
+      vertical-align: text-bottom;
+      animation: blink 1s infinite;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+    }
+
+    /* Texto do editor selecionável */
+    #screen-textarea {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      caret-color: #ffffff;
+    }
+
+    /* Efeito de pulso na conexão */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.4); opacity: 0; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+    .status-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 9999px;
+      border: 1px solid #ffffff;
+      animation: pulse-ring 2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-black text-white flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- NOTIFICAÇÃO FLUTUANTE (Substitui alert/confirm) -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 1: SELEÇÃO DE PAPEL DO DISPOSITIVO (HUB INICIAL)                 -->
+  <!-- ===================================================================== -->
+  <div id="view-setup" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 overflow-y-auto">
+    <div class="w-full max-w-2xl border border-white/30 rounded-2xl p-6 sm:p-8 bg-black shadow-[0_0_40px_rgba(255,255,255,0.05)]">
+      
+      <!-- Cabeçalho -->
+      <div class="flex items-center justify-between border-b border-white/15 pb-5 mb-6">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_10px_#fff]"></span>
+            <h1 class="text-xl sm:text-2xl font-light tracking-wider uppercase">OLED Deck</h1>
+          </div>
+          <p class="text-xs sm:text-sm text-neutral-400 mt-1">
+            Transforme um dispositivo em teclado físico minimalista e o outro em tela sincronizada.
+          </p>
+        </div>
+        <span class="mono text-[11px] px-2.5 py-1 border border-white/30 rounded-full text-neutral-300">
+          P2P • OFFLINE STORAGE
+        </span>
+      </div>
+
+      <!-- Escolha do Papel do Dispositivo -->
+      <p class="text-xs uppercase tracking-widest text-neutral-400 mb-3">1. Escolha a função deste dispositivo:</p>
+      
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <!-- Card: Modo Teclado -->
+        <button onclick="selectRole('keyboard')" id="btn-role-keyboard"
+          class="group text-left p-5 rounded-xl border border-white/30 hover:border-white hover:bg-white/[0.04] transition-all flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <div class="p-2.5 rounded-lg border border-white/40 group-hover:bg-white group-hover:text-black transition-colors">
+              <!-- Ícone Teclado SVG -->
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <rect x="2" y="5" width="20" height="14" rx="2.5" />
+                <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 15h10" stroke-linecap="round" />
+              </svg>
+            </div>
+            <span class="mono text-xs text-neutral-400 group-hover:text-white">CONTROLADOR →</span>
+          </div>
+          <div>
+            <h2 class="text-base font-medium text-white">Usar como Teclado</h2>
+            <p class="text-xs text-neutral-400 mt-1 leading-relaxed">
+              Ideal para o celular ou tablet na horizontal. Envia cada tecla em tempo real para o dispositivo tela.
+            </p>
+          </div>
+        </button>
+
+        <!-- Card: Modo Tela / Monitor -->
+        <button onclick="selectRole('screen')" id="btn-role-screen"
+          class="group text-left p-5 rounded-xl border border-white/30 hover:border-white hover:bg-white/[0.04] transition-all flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <div class="p-2.5 rounded-lg border border-white/40 group-hover:bg-white group-hover:text-black transition-colors">
+              <!-- Ícone Monitor/Tablet SVG -->
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                <path d="M7 9h6M7 13h10M7 17h4" stroke-linecap="round" />
+              </svg>
+            </div>
+            <span class="mono text-xs text-neutral-400 group-hover:text-white">MONITOR + NOTAS →</span>
+          </div>
+          <div>
+            <h2 class="text-base font-medium text-white">Usar como Tela & Armazenamento</h2>
+            <p class="text-xs text-neutral-400 mt-1 leading-relaxed">
+              Recebe o texto digitado, salva automaticamente na memória local e gerencia suas notas.
+            </p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Modo Híbrido (Testar no mesmo dispositivo) -->
+      <div class="pt-4 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="text-xs text-neutral-400">
+          Quer testar o design e digitar agora neste mesmo aparelho?
+        </div>
+        <button onclick="selectRole('hybrid')"
+          class="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-white/40 hover:bg-white hover:text-black text-xs font-medium tracking-wide transition-colors">
+          Abrir Tela + Teclado Juntos
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BARRA SUPERIOR DE STATUS E PARAMENTO (Visível nos modos ativos)       -->
+  <!-- ===================================================================== -->
+  <header id="top-bar" class="hidden h-11 px-3 sm:px-5 border-b border-white/20 bg-black flex items-center justify-between shrink-0 z-20">
+    <div class="flex items-center gap-3">
+      <button onclick="returnToSetup()" title="Trocar modo do dispositivo"
+        class="px-2.5 py-1 rounded border border-white/30 hover:bg-white hover:text-black text-[11px] mono transition-colors">
+        ← MODO
+      </button>
+      <span id="active-role-badge" class="mono text-xs font-medium tracking-wider uppercase text-white">
+        TECLADO
+      </span>
+    </div>
+
+    <!-- Painel Central de Pareamento -->
+    <div id="pairing-controls" class="flex items-center gap-2">
+      <!-- Exibido quando é TELA (gera código para o teclado conectar) -->
+      <div id="screen-code-box" class="hidden items-center gap-2">
+        <span class="text-[11px] text-neutral-400 hidden sm:inline">Código desta Tela:</span>
+        <button onclick="copyRoomCode()" title="Clique para copiar o código"
+          class="mono text-xs sm:text-sm font-semibold tracking-[0.2em] px-2.5 py-0.5 rounded border border-white/60 bg-white/5 hover:bg-white hover:text-black transition-colors">
+          <span id="my-room-code">----</span>
+        </button>
+      </div>
+
+      <!-- Exibido quando é TECLADO (digita o código da tela para conectar) -->
+      <div id="keyboard-connect-box" class="hidden items-center gap-1.5">
+        <input id="target-code-input" type="text" maxlength="4" placeholder="CÓD."
+          class="mono uppercase w-16 sm:w-20 px-2 py-0.5 text-center text-xs sm:text-sm bg-black border border-white/50 rounded text-white focus:outline-none focus:border-white tracking-widest"
+          oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+          onkeydown="if(event.key === 'Enter') connectToScreen()">
+        <button onclick="connectToScreen()" id="btn-connect"
+          class="px-2.5 py-0.5 rounded border border-white bg-white text-black hover:bg-neutral-200 text-xs font-medium transition-colors">
+          Conectar
+        </button>
+      </div>
+    </div>
+
+    <!-- Indicador de Status & Som -->
+    <div class="flex items-center gap-2.5">
+      <button onclick="toggleSound()" id="btn-sound" title="Alternar som das teclas"
+        class="p-1.5 rounded border border-white/25 hover:border-white text-neutral-300 hover:text-white transition-colors">
+        <svg id="icon-sound-on" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <svg id="icon-sound-off" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <div class="flex items-center gap-2 px-2.5 py-1 rounded-full border border-white/20 bg-white/[0.03]">
+        <span id="conn-dot" class="relative w-2 h-2 rounded-full bg-neutral-500"></span>
+        <span id="conn-status-text" class="mono text-[10px] sm:text-xs text-neutral-300">Desconectado</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- ÁREA PRINCIPAL DINÂMICA (TELA / TECLADO / HÍBRIDO)                    -->
+  <!-- ===================================================================== -->
+  <main id="main-workspace" class="hidden flex-1 flex flex-col overflow-hidden relative">
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- MÓDULO TELA / EDITOR & ARMAZENAMENTO LOCAL                          -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="module-screen" class="hidden flex-1 flex flex-col md:flex-row overflow-hidden bg-black">
+      
+      <!-- Barra Lateral de Armazenamento (Notas Salvas) -->
+      <aside id="notes-sidebar" class="w-full md:w-64 border-b md:border-b-0 md:border-r border-white/20 flex flex-col shrink-0 max-h-40 md:max-h-none">
+        <div class="p-3 border-b border-white/15 flex items-center justify-between">
+          <span class="mono text-[11px] uppercase tracking-wider text-neutral-400">Armazenamento Local</span>
+          <button onclick="createNewNote()"
+            class="px-2 py-0.5 rounded border border-white/40 hover:bg-white hover:text-black text-[11px] mono transition-colors">
+            + Nova Nota
+          </button>
+        </div>
+        <div id="notes-list" class="flex-1 overflow-y-auto p-2 space-y-1">
+          <!-- Lista gerada via JS -->
+        </div>
+        <div class="p-2.5 border-t border-white/15 flex items-center justify-between text-[10px] mono text-neutral-500">
+          <span id="storage-usage">0 KB usados</span>
+          <span class="text-white/70">Auto-save ativo</span>
+        </div>
+      </aside>
+
+      <!-- Área de Visualização / Edição do Texto Recebido -->
+      <div class="flex-1 flex flex-col overflow-hidden relative">
+        <!-- Toolbar da Nota Atual -->
+        <div class="px-4 py-2 border-b border-white/15 flex flex-wrap items-center justify-between gap-2 bg-black">
+          <input id="note-title-input" type="text" value="Nota sem título"
+            oninput="updateCurrentNoteTitle(this.value)"
+            class="bg-transparent text-sm sm:text-base font-medium text-white focus:outline-none border-b border-transparent focus:border-white/50 px-1 py-0.5 w-48 sm:w-72" />
+
+          <div class="flex items-center gap-1.5">
+            <span id="last-key-badge" class="mono text-[10px] px-2 py-0.5 rounded border border-white/20 text-neutral-400 hidden sm:inline-block">
+              Aguardando tecla...
+            </span>
+            <button onclick="copyNoteText()" title="Copiar texto"
+              class="px-2.5 py-1 rounded border border-white/30 hover:bg-white hover:text-black text-[11px] mono transition-colors">
+              Copiar
+            </button>
+            <button onclick="downloadNoteTxt()" title="Baixar arquivo .txt"
+              class="px-2.5 py-1 rounded border border-white/30 hover:bg-white hover:text-black text-[11px] mono transition-colors">
+              .TXT
+            </button>
+            <button onclick="clearCurrentNote()" title="Limpar texto"
+              class="px-2.5 py-1 rounded border border-white/30 hover:bg-white hover:text-black text-[11px] mono transition-colors">
+              Limpar
+            </button>
+          </div>
+        </div>
+
+        <!-- Campo de Texto Principal OLED -->
+        <div class="flex-1 relative p-4 sm:p-6 overflow-hidden flex flex-col">
+          <textarea id="screen-textarea"
+            placeholder="Conecte o dispositivo teclado usando o código acima e comece a digitar..."
+            oninput="handleManualTextareaInput()"
+            class="w-full h-full bg-black text-white mono text-sm sm:text-lg leading-relaxed resize-none focus:outline-none placeholder-neutral-700"></textarea>
+        </div>
+
+        <!-- Rodapé com métricas do texto -->
+        <div class="px-4 py-1.5 border-t border-white/15 flex items-center justify-between text-[11px] mono text-neutral-400">
+          <div class="flex items-center gap-4">
+            <span id="stat-chars">0 caracteres</span>
+            <span id="stat-words">0 palavras</span>
+            <span id="stat-lines">1 linha</span>
+          </div>
+          <div id="sync-indicator" class="text-neutral-500">Salvo localmente</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- MÓDULO TECLADO OLED MINIMALISTA (Fiel ao design da imagem)          -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="module-keyboard" class="hidden flex-1 flex flex-col justify-between bg-black p-1.5 sm:p-3 select-none overflow-hidden">
+      
+      <!-- Barra de Pré-visualização rápida no Teclado (mostra o que está sendo digitado) -->
+      <div id="keyboard-live-bar" class="w-full max-w-6xl mx-auto mb-1.5 px-3 py-1.5 rounded-lg border border-white/25 bg-black flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2 overflow-hidden flex-1">
+          <span class="mono text-[10px] uppercase tracking-wider text-neutral-500 shrink-0">SAÍDA:</span>
+          <div id="keyboard-preview-text" class="mono text-xs sm:text-sm text-white truncate">
+            <span class="text-neutral-600">Pronto para digitar...</span>
+          </div>
+          <span class="oled-cursor shrink-0"></span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="active-modifiers-label" class="mono text-[10px] text-neutral-400"></span>
+          <button onclick="sendQuickCommand('CLEAR')" title="Limpar tela conectada"
+            class="mono text-[10px] px-2 py-0.5 rounded border border-white/30 hover:bg-white hover:text-black transition-colors">
+            LIMPAR TELA
+          </button>
+        </div>
+      </div>
+
+      <!-- Container do Chassi do Teclado -->
+      <div id="keyboard-chassis" class="w-full max-w-6xl mx-auto flex-1 flex flex-col justify-center gap-1 sm:gap-1.5">
+        <!-- As 6 fileiras do teclado são renderizadas dinamicamente aqui com precisão -->
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // ESTADO GLOBAL & CONFIGURAÇÕES
+    // =========================================================================
+    const APP_PREFIX = 'oled-deck-v1-';
+    let currentRole = null; // 'keyboard' | 'screen' | 'hybrid'
+    let peer = null;
+    let activeConnection = null;
+    let broadcastChannel = null;
+    let myRoomCode = '';
+
+    // Estado das teclas modificadoras
+    let isShift = false;
+    let isCaps = false;
+    let isFn = false;
+    let soundEnabled = true;
+    let audioCtx = null;
+    let backspaceInterval = null;
+    let backspaceTimeout = null;
+
+    // Estado de Armazenamento Local (Notas)
+    let notes = [];
+    let currentNoteId = null;
+
+    // =========================================================================
+    // SINTETIZADOR DE SOM MECÂNICO SUTIL (Web Audio API - sem URLs externas)
+    // =========================================================================
+    function playKeySound(type = 'normal') {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        if (type === 'space' || type === 'enter') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.045);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        } else if (type === 'backspace') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.035);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320 + Math.random() * 45, now);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 0.028);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+        }
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      } catch (e) {
+        // Ignora falha de áudio se bloqueado pelo navegador
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+      showToast(soundEnabled ? 'Som das teclas ativado' : 'Som das teclas silenciado');
+    }
+
+    // =========================================================================
+    // SISTEMA DE NOTIFICAÇÃO TOAST
+    // =========================================================================
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'px-3.5 py-1.5 rounded-full border border-white bg-black text-white mono text-xs shadow-[0_0_20px_rgba(255,255,255,0.25)] transition-all duration-300';
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    // =========================================================================
+    // GERENCIAMENTO DE MODOS (TECLADO / TELA / HÍBRIDO)
+    // =========================================================================
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function selectRole(role) {
+      currentRole = role;
+      document.getElementById('view-setup').classList.add('hidden');
+      document.getElementById('top-bar').classList.remove('hidden');
+      document.getElementById('main-workspace').classList.remove('hidden');
+
+      const roleBadge = document.getElementById('active-role-badge');
+      const screenCodeBox = document.getElementById('screen-code-box');
+      const keyboardConnectBox = document.getElementById('keyboard-connect-box');
+      const moduleScreen = document.getElementById('module-screen');
+      const moduleKeyboard = document.getElementById('module-keyboard');
+      const keyboardLiveBar = document.getElementById('keyboard-live-bar');
+
+      // Reset visibilidade
+      screenCodeBox.classList.add('hidden');
+      screenCodeBox.classList.remove('flex');
+      keyboardConnectBox.classList.add('hidden');
+      keyboardConnectBox.classList.remove('flex');
+      moduleScreen.classList.add('hidden');
+      moduleKeyboard.classList.add('hidden');
+
+      initNotesStorage();
+      renderKeyboard();
+
+      if (role === 'screen') {
+        roleBadge.textContent = 'MODO TELA';
+        screenCodeBox.classList.remove('hidden');
+        screenCodeBox.classList.add('flex');
+        moduleScreen.classList.remove('hidden');
+        setupScreenPeer();
+      } else if (role === 'keyboard') {
+        roleBadge.textContent = 'MODO TECLADO';
+        keyboardConnectBox.classList.remove('hidden');
+        keyboardConnectBox.classList.add('flex');
+        moduleKeyboard.classList.remove('hidden');
+        keyboardLiveBar.classList.remove('hidden');
+        setupKeyboardPeer();
+      } else if (role === 'hybrid') {
+        roleBadge.textContent = 'MODO ÚNICO (LOCAL)';
+        moduleScreen.classList.remove('hidden');
+        moduleKeyboard.classList.remove('hidden');
+        moduleKeyboard.classList.remove('flex-1');
+        moduleKeyboard.classList.add('h-[46vh]', 'sm:h-[48vh]', 'border-t', 'border-white/25', 'shrink-0');
+        keyboardLiveBar.classList.add('hidden');
+        updateConnectionStatus('connected', 'Local Sincronizado');
+      }
+    }
+
+    function returnToSetup() {
+      if (peer) {
+        peer.destroy();
+        peer = null;
+      }
+      if (broadcastChannel) {
+        broadcastChannel.close();
+        broadcastChannel = null;
+      }
+      activeConnection = null;
+
+      const moduleKeyboard = document.getElementById('module-keyboard');
+      moduleKeyboard.classList.add('flex-1');
+      moduleKeyboard.classList.remove('h-[46vh]', 'sm:h-[48vh]', 'border-t', 'border-white/25', 'shrink-0');
+
+      document.getElementById('top-bar').classList.add('hidden');
+      document.getElementById('main-workspace').classList.add('hidden');
+      document.getElementById('view-setup').classList.remove('hidden');
+      updateConnectionStatus('disconnected', 'Desconectado');
+    }
+
+    function updateConnectionStatus(state, label) {
+      const dot = document.getElementById('conn-dot');
+      const text = document.getElementById('conn-status-text');
+      text.textContent = label;
+
+      dot.className = 'relative w-2 h-2 rounded-full';
+      if (state === 'connected') {
+        dot.classList.add('bg-white', 'status-pulse', 'shadow-[0_0_8px_#fff]');
+        text.className = 'mono text-[10px] sm:text-xs text-white font-medium';
+      } else if (state === 'waiting') {
+        dot.classList.add('bg-neutral-400', 'animate-pulse');
+        text.className = 'mono text-[10px] sm:text-xs text-neutral-300';
+      } else {
+        dot.classList.add('bg-neutral-600');
+        text.className = 'mono text-[10px] sm:text-xs text-neutral-400';
+      }
+    }
+
+    // =========================================================================
+    // CONEXÃO P2P REAL (PeerJS WebRTC + BroadcastChannel para abas locais)
+    // =========================================================================
+    function setupScreenPeer() {
+      myRoomCode = generateRoomCode();
+      document.getElementById('my-room-code').textContent = myRoomCode;
+      updateConnectionStatus('waiting', 'Aguardando teclado...');
+
+      // Fallback instantâneo para abas no mesmo navegador
+      broadcastChannel = new BroadcastChannel(APP_PREFIX + myRoomCode);
+      broadcastChannel.onmessage = (ev) => {
+        if (ev.data.type === 'HELLO') {
+          updateConnectionStatus('connected', 'Conectado (Aba Local)');
+          broadcastChannel.postMessage({ type: 'WELCOME' });
+          showToast('Teclado conectado!');
+        } else {
+          handleIncomingKeyPayload(ev.data);
+        }
+      };
+
+      // Conexão real entre dispositivos diferentes (Celular <-> Tablet)
+      try {
+        peer = new Peer(APP_PREFIX + myRoomCode, { debug: 0 });
+        peer.on('open', () => {
+          updateConnectionStatus('waiting', `Código: ${myRoomCode}`);
+        });
+        peer.on('connection', (conn) => {
+          activeConnection = conn;
+          conn.on('open', () => {
+            updateConnectionStatus('connected', 'Dispositivo Conectado');
+            showToast('Teclado pareado com sucesso!');
+            // Envia estado atual do texto para sincronizar a barra do teclado
+            const ta = document.getElementById('screen-textarea');
+            conn.send({ type: 'SYNC_PREVIEW', text: ta.value.slice(-60) });
+          });
+          conn.on('data', (data) => {
+            handleIncomingKeyPayload(data);
+          });
+          conn.on('close', () => {
+            updateConnectionStatus('waiting', 'Teclado desconectado');
+            showToast('Conexão encerrada');
+            activeConnection = null;
+          });
+        });
+        peer.on('error', (err) => {
+          if (err.type === 'unavailable-id') {
+            // Gera novo código caso colida
+            peer.destroy();
+            setupScreenPeer();
+          }
+        });
+      } catch (e) {
+        updateConnectionStatus('waiting', 'Modo Rede Local');
+      }
+    }
+
+    function setupKeyboardPeer() {
+      updateConnectionStatus('disconnected', 'Insira o código');
+      try {
+        peer = new Peer(undefined, { debug: 0 });
+      } catch (e) {
+        // Fallback BroadcastChannel
+      }
+    }
+
+    function connectToScreen() {
+      const input = document.getElementById('target-code-input');
+      const code = input.value.trim().toUpperCase();
+      if (code.length !== 4) {
+        showToast('Digite os 4 caracteres exibidos na Tela');
+        input.focus();
+        return;
+      }
+
+      updateConnectionStatus('waiting', 'Conectando...');
+
+      // 1. Tenta via BroadcastChannel (caso seja no mesmo aparelho)
+      if (broadcastChannel) broadcastChannel.close();
+      broadcastChannel = new BroadcastChannel(APP_PREFIX + code);
+      broadcastChannel.onmessage = (ev) => {
+        if (ev.data.type === 'WELCOME') {
+          updateConnectionStatus('connected', `Conectado (${code})`);
+          showToast(`Pareado com a tela ${code}!`);
+        } else if (ev.data.type === 'SYNC_PREVIEW') {
+          updateKeyboardPreview(ev.data.text);
+        }
+      };
+      broadcastChannel.postMessage({ type: 'HELLO' });
+
+      // 2. Tenta via PeerJS WebRTC (entre dispositivos físicos diferentes)
+      if (peer) {
+        if (activeConnection) activeConnection.close();
+        const conn = peer.connect(APP_PREFIX + code, { reliable: true });
+        activeConnection = conn;
+
+        conn.on('open', () => {
+          updateConnectionStatus('connected', `Tela ${code} Conectada`);
+          showToast(`Conectado à tela ${code}!`);
+          input.blur();
+        });
+
+        conn.on('data', (data) => {
+          if (data.type === 'SYNC_PREVIEW') {
+            updateKeyboardPreview(data.text);
+          }
+        });
+
+        conn.on('close', () => {
+          updateConnectionStatus('disconnected', 'Desconectado');
+          showToast('A tela foi desconectada');
+          activeConnection = null;
+        });
+
+        conn.on('error', () => {
+          updateConnectionStatus('disconnected', 'Erro ao conectar');
+          showToast('Não foi possível encontrar essa tela');
+        });
+      }
+    }
+
+    function copyRoomCode() {
+      if (!myRoomCode) return;
+      const temp = document.createElement('input');
+      temp.value = myRoomCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      temp.remove();
+      showToast(`Código ${myRoomCode} copiado!`);
+    }
+
+    // =========================================================================
+    // ENVIO E RECEBIMENTO DE TECLAS EM TEMPO REAL
+    // =========================================================================
+    let localPreviewBuffer = '';
+
+    function dispatchKeyEvent(payload) {
+      // Atualiza barra de pré-visualização local no teclado
+      updateLocalPreviewFromPayload(payload);
+
+      if (currentRole === 'hybrid') {
+        handleIncomingKeyPayload(payload);
+        return;
+      }
+
+      if (activeConnection && activeConnection.open) {
+        activeConnection.send(payload);
+      }
+      if (broadcastChannel) {
+        broadcastChannel.postMessage(payload);
+      }
+    }
+
+    function updateLocalPreviewFromPayload(payload) {
+      if (payload.type === 'CHAR') {
+        localPreviewBuffer += payload.value;
+      } else if (payload.type === 'BACKSPACE') {
+        localPreviewBuffer = localPreviewBuffer.slice(0, -1);
+      } else if (payload.type === 'ENTER') {
+        localPreviewBuffer += ' ↵ ';
+      } else if (payload.type === 'TAB') {
+        localPreviewBuffer += '   ';
+      } else if (payload.type === 'CLEAR') {
+        localPreviewBuffer = '';
+      }
+      if (localPreviewBuffer.length > 60) {
+        localPreviewBuffer = localPreviewBuffer.slice(-60);
+      }
+      updateKeyboardPreview(localPreviewBuffer);
+    }
+
+    function updateKeyboardPreview(text) {
+      const el = document.getElementById('keyboard-preview-text');
+      if (!text) {
+        el.innerHTML = '<span class="text-neutral-600">Pronto para digitar...</span>';
+      } else {
+        el.textContent = text;
+      }
+    }
+
+    function sendQuickCommand(cmd) {
+      playKeySound('backspace');
+      dispatchKeyEvent({ type: cmd });
+      showToast('Comando enviado');
+    }
+
+    // Processa tecla recebida no MODO TELA
+    function handleIncomingKeyPayload(payload) {
+      const ta = document.getElementById('screen-textarea');
+      if (!ta) return;
+
+      const badge = document.getElementById('last-key-badge');
+      if (badge && payload.label) {
+        badge.textContent = `Tecla: ${payload.label}`;
+      }
+
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const val = ta.value;
+
+      if (payload.type === 'CHAR') {
+        ta.value = val.slice(0, start) + payload.value + val.slice(end);
+        const newPos = start + payload.value.length;
+        ta.setSelectionRange(newPos, newPos);
+      } else if (payload.type === 'BACKSPACE') {
+        if (start !== end) {
+          ta.value = val.slice(0, start) + val.slice(end);
+          ta.setSelectionRange(start, start);
+        } else if (start > 0) {
+          ta.value = val.slice(0, start - 1) + val.slice(end);
+          ta.setSelectionRange(start - 1, start - 1);
+        }
+      } else if (payload.type === 'ENTER') {
+        ta.value = val.slice(0, start) + '\n' + val.slice(end);
+        const newPos = start + 1;
+        ta.setSelectionRange(newPos, newPos);
+      } else if (payload.type === 'TAB') {
+        ta.value = val.slice(0, start) + '    ' + val.slice(end);
+        const newPos = start + 4;
+        ta.setSelectionRange(newPos, newPos);
+      } else if (payload.type === 'ARROW') {
+        moveTextareaCursor(ta, payload.dir);
+      } else if (payload.type === 'CLEAR') {
+        ta.value = '';
+      } else if (payload.type === 'SAVE') {
+        saveNotesToStorage();
+        showToast('Nota salva na memória!');
+      }
+
+      ta.scrollTop = ta.scrollHeight;
+      saveCurrentNoteContent(ta.value);
+
+      // Devolve confirmação sincronizada para o teclado
+      const previewSlice = ta.value.slice(-60);
+      if (activeConnection && activeConnection.open) {
+        activeConnection.send({ type: 'SYNC_PREVIEW', text: previewSlice });
+      }
+      if (broadcastChannel) {
+        broadcastChannel.postMessage({ type: 'SYNC_PREVIEW', text: previewSlice });
+      }
+    }
+
+    function moveTextareaCursor(ta, dir) {
+      const pos = ta.selectionStart ?? ta.value.length;
+      const text = ta.value;
+      if (dir === 'LEFT') {
+        const next = Math.max(0, pos - 1);
+        ta.setSelectionRange(next, next);
+      } else if (dir === 'RIGHT') {
+        const next = Math.min(text.length, pos + 1);
+        ta.setSelectionRange(next, next);
+      } else if (dir === 'UP') {
+        const before = text.slice(0, pos);
+        const lastNewLine = before.lastIndexOf('\n');
+        if (lastNewLine !== -1) {
+          const col = pos - lastNewLine - 1;
+          const prevLineStart = before.slice(0, lastNewLine).lastIndexOf('\n') + 1;
+          const prevLineLen = lastNewLine - prevLineStart;
+          const next = prevLineStart + Math.min(col, prevLineLen);
+          ta.setSelectionRange(next, next);
+        }
+      } else if (dir === 'DOWN') {
+        const nextNewLine = text.indexOf('\n', pos);
+        if (nextNewLine !== -1) {
+          const prevNewLine = text.lastIndexOf('\n', pos - 1);
+          const col = pos - (prevNewLine + 1);
+          const afterNext = text.indexOf('\n', nextNewLine + 1);
+          const nextLineLen = (afterNext === -1 ? text.length : afterNext) - (nextNewLine + 1);
+          const next = nextNewLine + 1 + Math.min(col, nextLineLen);
+          ta.setSelectionRange(next, next);
+        }
+      }
+    }
+
+    // =========================================================================
+    // DEFINIÇÃO DO LAYOUT DO TECLADO (Fiel às 6 fileiras da imagem)
+    // =========================================================================
+    const KEYBOARD_ROWS = [
+      // Fileira 1: Teclas superiores compactas (Esc + Ícones de função/mídia + Delete)
+      [
+        { id: 'esc', main: 'ESC', flex: 1.15, action: 'ESC' },
+        { id: 'f1', main: '☀-', fnLabel: 'F1', flex: 1, action: 'FN_INFO' },
+        { id: 'f2', main: '☀+', fnLabel: 'F2', flex: 1, action: 'FN_INFO' },
+        { id: 'f3', main: '⊞', fnLabel: 'F3', flex: 1, action: 'FN_INFO' },
+        { id: 'f4', main: '⌕', fnLabel: 'F4', flex: 1, action: 'FN_INFO' },
+        { id: 'f5', main: '🎙', fnLabel: 'F5', flex: 1, action: 'FN_INFO' },
+        { id: 'f6', main: '☾', fnLabel: 'F6', flex: 1, action: 'FN_INFO' },
+        { id: 'f7', main: '⏮', fnLabel: 'F7', flex: 1, action: 'FN_INFO' },
+        { id: 'f8', main: '⏯', fnLabel: 'F8', flex: 1, action: 'FN_INFO' },
+        { id: 'f9', main: '⏭', fnLabel: 'F9', flex: 1, action: 'FN_INFO' },
+        { id: 'f10', main: '🔇', fnLabel: 'F10', flex: 1, action: 'MUTE' },
+        { id: 'del', main: '⌫', flex: 1.15, action: 'BACKSPACE' }
+      ],
+      // Fileira 2: Números + Símbolos secundários + Backspace largo
+      [
+        { id: 'grave', main: "'", shift: '"', flex: 1 },
+        { id: '1', main: '1', shift: '!', flex: 1 },
+        { id: '2', main: '2', shift: '@', flex: 1 },
+        { id: '3', main: '3', shift: '#', flex: 1 },
+        { id: '4', main: '4', shift: '$', flex: 1 },
+        { id: '5', main: '5', shift: '%', flex: 1 },
+        { id: '6', main: '6', shift: '¨', flex: 1 },
+        { id: '7', main: '7', shift: '&', flex: 1 },
+        { id: '8', main: '8', shift: '*', flex: 1 },
+        { id: '9', main: '9', shift: '(', flex: 1 },
+        { id: '0', main: '0', shift: ')', flex: 1 },
+        { id: 'minus', main: '-', shift: '_', flex: 1 },
+        { id: 'bksp', main: 'Delete', flex: 1.65, action: 'BACKSPACE' }
+      ],
+      // Fileira 3: Tab + QWERTYUIOP + Acentos/Colchetes
+      [
+        { id: 'tab', main: 'Tab', flex: 1.45, action: 'TAB' },
+        { id: 'q', main: 'Q', flex: 1 },
+        { id: 'w', main: 'W', flex: 1 },
+        { id: 'e', main: 'E', flex: 1 },
+        { id: 'r', main: 'R', flex: 1 },
+        { id: 't', main: 'T', flex: 1 },
+        { id: 'y', main: 'Y', flex: 1 },
+        { id: 'u', main: 'U', flex: 1 },
+        { id: 'i', main: 'I', flex: 1 },
+        { id: 'o', main: 'O', flex: 1 },
+        { id: 'p', main: 'P', flex: 1 },
+        { id: 'acute', main: '´', shift: '`', flex: 1 },
+        { id: 'lbracket', main: '[', shift: '{', flex: 1.1 }
+      ],
+      // Fileira 4: Caps Lock + ASDFGHJKLÇ + Enter
+      [
+        { id: 'caps', main: 'Caps Lock', flex: 1.75, action: 'CAPS' },
+        { id: 'a', main: 'A', flex: 1 },
+        { id: 's', main: 'S', flex: 1 },
+        { id: 'd', main: 'D', flex: 1 },
+        { id: 'f', main: 'F', flex: 1 },
+        { id: 'g', main: 'G', flex: 1 },
+        { id: 'h', main: 'H', flex: 1 },
+        { id: 'j', main: 'J', flex: 1 },
+        { id: 'k', main: 'K', flex: 1 },
+        { id: 'l', main: 'L', flex: 1 },
+        { id: 'ccedil', main: 'Ç', flex: 1 },
+        { id: 'tilde', main: '~', shift: '^', flex: 1 },
+        { id: 'enter', main: 'Return', flex: 1.85, action: 'ENTER' }
+      ],
+      // Fileira 5: Shift + ZXCVBNM + Pontuação + Shift Direito
+      [
+        { id: 'lshift', main: 'Shift', flex: 2.15, action: 'SHIFT' },
+        { id: 'z', main: 'Z', flex: 1 },
+        { id: 'x', main: 'X', flex: 1 },
+        { id: 'c', main: 'C', flex: 1 },
+        { id: 'v', main: 'V', flex: 1 },
+        { id: 'b', main: 'B', flex: 1 },
+        { id: 'n', main: 'N', flex: 1 },
+        { id: 'm', main: 'M', flex: 1 },
+        { id: 'comma', main: ',', shift: '<', flex: 1 },
+        { id: 'dot', main: '.', shift: '>', flex: 1 },
+        { id: 'semi', main: ';', shift: ':', flex: 1 },
+        { id: 'rshift', main: 'Shift', flex: 2.25, action: 'SHIFT' }
+      ],
+      // Fileira 6: Ctrl, Fn, Cmd/Win, Barra de Espaço, Alt/Salvar, Setas em T invertido
+      [
+        { id: 'ctrl', main: 'Ctrl', flex: 1.25, action: 'SAVE_NOTE' },
+        { id: 'fn', main: 'Fn', flex: 1.15, action: 'FN' },
+        { id: 'cmd', main: '⌘', flex: 1.25, action: 'FN_INFO' },
+        { id: 'space', main: '', flex: 5.4, action: 'SPACE' },
+        { id: 'alt', main: 'Alt / Salvar', flex: 1.55, action: 'SAVE_NOTE' },
+        { id: 'arrows', type: 'ARROW_CLUSTER', flex: 2.8 }
+      ]
+    ];
+
+    function renderKeyboard() {
+      const chassis = document.getElementById('keyboard-chassis');
+      chassis.innerHTML = '';
+
+      KEYBOARD_ROWS.forEach((row, rowIndex) => {
+        const rowEl = document.createElement('div');
+        // Primeira fileira mais fina, igual ao teclado da imagem
+        const heightClass = rowIndex === 0
+          ? 'h-7 sm:h-9'
+          : 'flex-1 min-h-[38px] max-h-[68px]';
+        rowEl.className = `flex items-stretch gap-1 sm:gap-1.5 w-full ${heightClass}`;
+
+        row.forEach((keyDef) => {
+          if (keyDef.type === 'ARROW_CLUSTER') {
+            // Bloco em T invertido das setas (igual ao canto inferior direito da imagem)
+            const cluster = document.createElement('div');
+            cluster.style.flex = keyDef.flex;
+            cluster.className = 'grid grid-cols-3 grid-rows-2 gap-1';
+
+            // Célula vazia superior esquerda
+            cluster.appendChild(document.createElement('div'));
+            // Seta Cima
+            cluster.appendChild(createArrowKeyButton('↑', 'UP'));
+            // Célula vazia superior direita
+            cluster.appendChild(document.createElement('div'));
+            // Seta Esquerda
+            cluster.appendChild(createArrowKeyButton('←', 'LEFT'));
+            // Seta Baixo
+            cluster.appendChild(createArrowKeyButton('↓', 'DOWN'));
+            // Seta Direita
+            cluster.appendChild(createArrowKeyButton('→', 'RIGHT'));
+
+            rowEl.appendChild(cluster);
+            return;
+          }
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.keyId = keyDef.id;
+          btn.style.flex = keyDef.flex || 1;
+          btn.className = 'oled-key px-1 overflow-hidden';
+
+          // Estados visuais ativos (Shift / Caps / Fn)
+          if ((keyDef.action === 'SHIFT' && isShift) ||
+              (keyDef.action === 'CAPS' && isCaps) ||
+              (keyDef.action === 'FN' && isFn)) {
+            btn.classList.add('toggle-active');
+          }
+
+          // Conteúdo visual da tecla
+          if (keyDef.shift) {
+            const topChar = document.createElement('span');
+            topChar.className = 'sub-label text-[9px] sm:text-[11px] text-neutral-400 leading-none mb-0.5 mono';
+            topChar.textContent = keyDef.shift;
+
+            const botChar = document.createElement('span');
+            botChar.className = 'text-xs sm:text-sm font-normal leading-none mono';
+            botChar.textContent = keyDef.main;
+
+            btn.appendChild(topChar);
+            btn.appendChild(botChar);
+          } else {
+            const label = document.createElement('span');
+            const isWordKey = keyDef.main.length > 2;
+            label.className = isWordKey
+              ? 'text-[10px] sm:text-xs font-normal tracking-tight text-neutral-200'
+              : 'text-xs sm:text-base font-normal mono';
+
+            let displayChar = keyDef.main;
+            if (isFn && keyDef.fnLabel) {
+              displayChar = keyDef.fnLabel;
+            } else if (displayChar.length === 1 && /[A-ZÇ]/.test(displayChar)) {
+              const upper = isShift !== isCaps;
+              displayChar = upper ? displayChar.toUpperCase() : displayChar.toLowerCase();
+            }
+            label.textContent = displayChar;
+            btn.appendChild(label);
+          }
+
+          // Eventos Touch e Mouse sem atraso de 300ms
+          bindKeyEvents(btn, keyDef);
+          rowEl.appendChild(btn);
+        });
+
+        chassis.appendChild(rowEl);
+      });
+
+      updateModifiersLabel();
+    }
+
+    function createArrowKeyButton(symbol, dir) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'oled-key text-[10px] sm:text-xs mono';
+      btn.textContent = symbol;
+
+      const trigger = (e) => {
+        e.preventDefault();
+        flashKeyVisual(btn);
+        playKeySound('normal');
+        dispatchKeyEvent({ type: 'ARROW', dir, label: symbol });
+      };
+
+      btn.addEventListener('pointerdown', trigger);
+      return btn;
+    }
+
+    function bindKeyEvents(btn, keyDef) {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        flashKeyVisual(btn);
+        handleVirtualKeyPress(keyDef);
+
+        // Suporte para segurar Backspace e apagar continuamente
+        if (keyDef.action === 'BACKSPACE') {
+          clearTimeout(backspaceTimeout);
+          clearInterval(backspaceInterval);
+          backspaceTimeout = setTimeout(() => {
+            backspaceInterval = setInterval(() => {
+              playKeySound('backspace');
+              dispatchKeyEvent({ type: 'BACKSPACE', label: 'Delete' });
+            }, 65);
+          }, 420);
+        }
+      });
+
+      const stopHold = () => {
+        clearTimeout(backspaceTimeout);
+        clearInterval(backspaceInterval);
+      };
+      btn.addEventListener('pointerup', stopHold);
+      btn.addEventListener('pointerleave', stopHold);
+      btn.addEventListener('pointercancel', stopHold);
+    }
+
+    function flashKeyVisual(el) {
+      el.classList.add('pressed');
+      setTimeout(() => el.classList.remove('pressed'), 110);
+    }
+
+    function handleVirtualKeyPress(keyDef) {
+      const action = keyDef.action;
+
+      if (action === 'SHIFT') {
+        isShift = !isShift;
+        playKeySound('normal');
+        renderKeyboard();
+        return;
+      }
+
+      if (action === 'CAPS') {
+        isCaps = !isCaps;
+        playKeySound('normal');
+        renderKeyboard();
+        return;
+      }
+
+      if (action === 'FN') {
+        isFn = !isFn;
+        playKeySound('normal');
+        renderKeyboard();
+        return;
+      }
+
+      if (action === 'MUTE') {
+        toggleSound();
+        return;
+      }
+
+      if (action === 'FN_INFO') {
+        playKeySound('normal');
+        showToast(`Tecla ${keyDef.main} acionada`);
+        return;
+      }
+
+      if (action === 'SAVE_NOTE') {
+        playKeySound('enter');
+        dispatchKeyEvent({ type: 'SAVE', label: 'Salvar' });
+        if (currentRole === 'keyboard') {
+          showToast('Comando de salvar enviado à tela!');
+        }
+        return;
+      }
+
+      if (action === 'BACKSPACE') {
+        playKeySound('backspace');
+        dispatchKeyEvent({ type: 'BACKSPACE', label: 'Delete' });
+        return;
+      }
+
+      if (action === 'ENTER') {
+        playKeySound('enter');
+        dispatchKeyEvent({ type: 'ENTER', label: 'Return' });
+        return;
+      }
+
+      if (action === 'SPACE') {
+        playKeySound('space');
+        dispatchKeyEvent({ type: 'CHAR', value: ' ', label: 'Espaço' });
+        return;
+      }
+
+      if (action === 'TAB') {
+        playKeySound('normal');
+        dispatchKeyEvent({ type: 'TAB', label: 'Tab' });
+        return;
+      }
+
+      if (action === 'ESC') {
+        playKeySound('normal');
+        if (isShift || isFn) {
+          isShift = false;
+          isFn = false;
+          renderKeyboard();
+        }
+        return;
+      }
+
+      // Caractere imprimível
+      let charToSend = keyDef.main;
+      if (keyDef.shift) {
+        charToSend = isShift ? keyDef.shift : keyDef.main;
+      } else if (charToSend.length === 1 && /[A-ZÇ]/.test(charToSend)) {
+        const upper = isShift !== isCaps;
+        charToSend = upper ? charToSend.toUpperCase() : charToSend.toLowerCase();
+      }
+
+      playKeySound('normal');
+      dispatchKeyEvent({ type: 'CHAR', value: charToSend, label: charToSend });
+
+      // Shift único desativa após digitar uma letra/símbolo
+      if (isShift) {
+        isShift = false;
+        renderKeyboard();
+      }
+    }
+
+    function updateModifiersLabel() {
+      const el = document.getElementById('active-modifiers-label');
+      if (!el) return;
+      const active = [];
+      if (isCaps) active.push('CAPS');
+      if (isShift) active.push('SHIFT');
+      if (isFn) active.push('FN');
+      el.textContent = active.join(' • ');
+    }
+
+    // Suporte também a teclado físico externo se conectado ao navegador
+    window.addEventListener('keydown', (e) => {
+      if (currentRole !== 'keyboard') return;
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        playKeySound('backspace');
+        dispatchKeyEvent({ type: 'BACKSPACE', label: 'Delete' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        playKeySound('enter');
+        dispatchKeyEvent({ type: 'ENTER', label: 'Return' });
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        playKeySound('normal');
+        dispatchKeyEvent({ type: 'TAB', label: 'Tab' });
+      } else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const dir = e.key.replace('Arrow', '').toUpperCase();
+        playKeySound('normal');
+        dispatchKeyEvent({ type: 'ARROW', dir, label: e.key });
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        playKeySound('normal');
+        dispatchKeyEvent({ type: 'CHAR', value: e.key, label: e.key });
+      }
+    });
+
+    // =========================================================================
+    // ARMAZENAMENTO LOCAL PERSISTENTE (LocalStorage - Notas & Documentos)
+    // =========================================================================
+    const STORAGE_KEY = 'oled_deck_saved_notes_v1';
+
+    function initNotesStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        notes = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        notes = [];
+      }
+
+      if (!Array.isArray(notes) || notes.length === 0) {
+        notes = [{
+          id: 'note-' + Date.now(),
+          title: 'Documento 01',
+          content: '',
+          updatedAt: Date.now()
+        }];
+        saveNotesToStorage();
+      }
+
+      currentNoteId = notes[0].id;
+      renderNotesList();
+      loadNoteIntoEditor(currentNoteId);
+    }
+
+    function saveNotesToStorage() {
+      try {
+        const serialized = JSON.stringify(notes);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        const kb = (new Blob([serialized]).size / 1024).toFixed(1);
+        const usageEl = document.getElementById('storage-usage');
+        if (usageEl) usageEl.textContent = `${kb} KB usados`;
+
+        const syncEl = document.getElementById('sync-indicator');
+        if (syncEl) {
+          syncEl.textContent = 'Salvo agora';
+          syncEl.classList.add('text-white');
+          setTimeout(() => {
+            syncEl.textContent = 'Salvo localmente';
+            syncEl.classList.remove('text-white');
+          }, 1200);
+        }
+      } catch (e) {
+        showToast('Erro ao salvar no armazenamento local');
+      }
+    }
+
+    function renderNotesList() {
+      const listEl = document.getElementById('notes-list');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+
+      notes.forEach((note) => {
+        const isActive = note.id === currentNoteId;
+        const item = document.createElement('div');
+        item.className = `group flex items-center justify-between px-2.5 py-2 rounded-lg border cursor-pointer transition-colors ${
+          isActive
+            ? 'border-white bg-white/10 text-white'
+            : 'border-transparent hover:border-white/25 text-neutral-400 hover:text-white'
+        }`;
+
+        const info = document.createElement('div');
+        info.className = 'overflow-hidden flex-1 pr-2';
+        info.onclick = () => {
+          currentNoteId = note.id;
+          renderNotesList();
+          loadNoteIntoEditor(note.id);
+        };
+
+        const title = document.createElement('div');
+        title.className = 'text-xs font-medium truncate';
+        title.textContent = note.title || 'Sem título';
+
+        const preview = document.createElement('div');
+        preview.className = 'mono text-[10px] text-neutral-500 truncate mt-0.5';
+        preview.textContent = note.content.trim() ? note.content.trim().slice(0, 32) : '(vazio)';
+
+        info.appendChild(title);
+        info.appendChild(preview);
+        item.appendChild(info);
+
+        if (notes.length > 1) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'Excluir nota';
+          delBtn.className = 'opacity-60 hover:opacity-100 text-xs px-1.5 py-0.5 rounded hover:bg-white hover:text-black mono';
+          delBtn.textContent = '×';
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            deleteNote(note.id);
+          };
+          item.appendChild(delBtn);
+        }
+
+        listEl.appendChild(item);
+      });
+    }
+
+    function loadNoteIntoEditor(id) {
+      const note = notes.find((n) => n.id === id);
+      if (!note) return;
+
+      const titleInput = document.getElementById('note-title-input');
+      const ta = document.getElementById('screen-textarea');
+      if (titleInput) titleInput.value = note.title;
+      if (ta) {
+        ta.value = note.content;
+        updateTextStats(note.content);
+      }
+    }
+
+    function createNewNote() {
+      const count = notes.length + 1;
+      const newNote = {
+        id: 'note-' + Date.now(),
+        title: `Documento ${String(count).padStart(2, '0')}`,
+        content: '',
+        updatedAt: Date.now()
+      };
+      notes.unshift(newNote);
+      currentNoteId = newNote.id;
+      saveNotesToStorage();
+      renderNotesList();
+      loadNoteIntoEditor(newNote.id);
+      showToast('Nova nota criada');
+    }
+
+    function deleteNote(id) {
+      notes = notes.filter((n) => n.id !== id);
+      if (currentNoteId === id && notes.length > 0) {
+        currentNoteId = notes[0].id;
+      }
+      saveNotesToStorage();
+      renderNotesList();
+      loadNoteIntoEditor(currentNoteId);
+      showToast('Nota removida');
+    }
+
+    function updateCurrentNoteTitle(newTitle) {
+      const note = notes.find((n) => n.id === currentNoteId);
+      if (!note) return;
+      note.title = newTitle;
+      note.updatedAt = Date.now();
+      saveNotesToStorage();
+      renderNotesList();
+    }
+
+    function saveCurrentNoteContent(content) {
+      const note = notes.find((n) => n.id === currentNoteId);
+      if (!note) return;
+      note.content = content;
+      note.updatedAt = Date.now();
+      updateTextStats(content);
+      saveNotesToStorage();
+      renderNotesList();
+    }
+
+    function handleManualTextareaInput() {
+      const ta = document.getElementById('screen-textarea');
+      saveCurrentNoteContent(ta.value);
+    }
+
+    function updateTextStats(text) {
+      const chars = text.length;
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      const lines = text ? text.split('\n').length : 1;
+
+      const cEl = document.getElementById('stat-chars');
+      const wEl = document.getElementById('stat-words');
+      const lEl = document.getElementById('stat-lines');
+      if (cEl) cEl.textContent = `${chars} caracteres`;
+      if (wEl) wEl.textContent = `${words} palavras`;
+      if (lEl) lEl.textContent = `${lines} ${lines === 1 ? 'linha' : 'linhas'}`;
+    }
+
+    function copyNoteText() {
+      const ta = document.getElementById('screen-textarea');
+      ta.select();
+      document.execCommand('copy');
+      showToast('Texto copiado para a área de transferência');
+    }
+
+    function downloadNoteTxt() {
+      const note = notes.find((n) => n.id === currentNoteId);
+      if (!note) return;
+      const blob = new Blob([note.content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeName = (note.title || 'nota-oled').toLowerCase().replace(/[^a-z0-9-_]+/g, '-');
+      a.href = url;
+      a.download = `${safeName}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Arquivo .TXT baixado');
+    }
+
+    function clearCurrentNote() {
+      const ta = document.getElementById('screen-textarea');
+      ta.value = '';
+      saveCurrentNoteContent('');
+      showToast('Tela limpa');
+    }
+  </script>
+</body>
+</html>
