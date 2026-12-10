@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MEOW :3</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --meow-pink: #FFA6E8;
+      --meow-pink-hover: #ff8ee0;
+      --meow-gray: #BDBDBD;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background-color: #FFFFFF;
+      color: #000000;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    .font-meow-display {
+      font-family: 'Syne', 'Montserrat', sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .font-meow-heavy {
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    /* Barra de rolagem minimalista */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #ffffff;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #FFA6E8;
+      border-radius: 9999px;
+    }
+
+    .pink-pill {
+      background-color: #FFA6E8;
+    }
+
+    .pink-divider-r {
+      border-right: 2px solid #FFA6E8;
+    }
+
+    .pink-divider-b {
+      border-bottom: 2px solid #FFA6E8;
+    }
+
+    .pink-divider-t {
+      border-top: 2px solid #FFA6E8;
+    }
+
+    /* Animações suaves */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.96) translateY(6px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-white text-black min-h-screen flex flex-col">
+
+  <!-- TOAST / MENSAGEM FLUTUANTE (Substitui alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none w-[90%] max-w-sm"></div>
+
+  <!-- ================= TELA DE LOGIN / CADASTRO ================= -->
+  <div id="auth-screen" class="hidden fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-5 overflow-y-auto">
+    <div class="w-full max-w-md flex flex-col items-center animate-pop">
+      <!-- Logo MEOW gigante -->
+      <div class="text-center mb-6">
+        <h1 class="font-meow-heavy text-5xl sm:text-6xl tracking-tight text-black">MEOW</h1>
+        <p class="font-meow-heavy text-xl text-[#FFA6E8] mt-1">:3</p>
+      </div>
+
+      <!-- Alternador Entrar / Criar Conta -->
+      <div class="w-full flex rounded-full bg-neutral-100 p-1.5 mb-6 border-2 border-black">
+        <button id="tab-login-btn" type="button" class="flex-1 py-2.5 rounded-full font-meow-heavy text-xs sm:text-sm uppercase transition-all bg-[#FFA6E8] text-black">
+          ENTRAR
+        </button>
+        <button id="tab-register-btn" type="button" class="flex-1 py-2.5 rounded-full font-meow-heavy text-xs sm:text-sm uppercase transition-all text-black hover:bg-white/60">
+          CRIAR CONTA
+        </button>
+      </div>
+
+      <!-- Formulário -->
+      <form id="auth-form" class="w-full flex flex-col gap-4">
+        <!-- Upload Avatar (visível apenas no cadastro) -->
+        <div id="register-avatar-box" class="hidden flex-col items-center gap-2 mb-1">
+          <label for="reg-avatar-input" class="cursor-pointer group relative">
+            <div id="reg-avatar-preview" class="w-24 h-24 rounded-full border-4 border-black flex items-center justify-center bg-white overflow-hidden transition-transform group-hover:scale-105">
+              <!-- Ícone padrão -->
+              <svg class="w-16 h-16 text-black" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z"/>
+              </svg>
+            </div>
+            <span class="absolute -bottom-1 -right-1 bg-[#FFA6E8] border-2 border-black rounded-full p-1.5 text-black">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+            </span>
+          </label>
+          <span class="text-[11px] font-meow-heavy uppercase text-neutral-500">FOTO DE PERFIL (OPCIONAL)</span>
+          <input id="reg-avatar-input" type="file" accept="image/*" class="hidden" />
+        </div>
+
+        <div>
+          <label class="block font-meow-heavy text-xs uppercase mb-1.5 ml-3">NOME DE USUÁRIO</label>
+          <input id="auth-username" type="text" required placeholder="EX: GATINHO_FOFO" maxlength="20"
+            class="w-full rounded-full bg-[#FFA6E8]/40 focus:bg-[#FFA6E8]/70 border-2 border-black px-5 py-3.5 font-meow-heavy text-sm uppercase placeholder:text-black/40 outline-none transition-colors" />
+        </div>
+
+        <div>
+          <label class="block font-meow-heavy text-xs uppercase mb-1.5 ml-3">SENHA</label>
+          <input id="auth-password" type="password" required placeholder="••••••••"
+            class="w-full rounded-full bg-neutral-100 focus:bg-[#FFA6E8]/30 border-2 border-black px-5 py-3.5 font-meow-heavy text-sm placeholder:text-black/40 outline-none transition-colors" />
+        </div>
+
+        <button id="auth-submit-btn" type="submit"
+          class="mt-2 w-full rounded-full bg-[#FFA6E8] hover:bg-[#ff91e2] active:scale-[0.99] border-2 border-black py-4 font-meow-heavy text-base uppercase text-black transition-all cursor-pointer">
+          ENTRAR NO MEOW :3
+        </button>
+      </form>
+
+      <!-- Contas rápidas salvas neste dispositivo (se houver) -->
+      <div id="saved-accounts-box" class="hidden w-full mt-6 pt-5 border-t-2 border-[#FFA6E8]">
+        <p class="font-meow-heavy text-xs uppercase text-center mb-3 text-neutral-600">ENTRAR RÁPIDO NESTE DISPOSITIVO</p>
+        <div id="saved-accounts-list" class="flex flex-wrap justify-center gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= APLICATIVO PRINCIPAL ================= -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col md:flex-row min-h-screen w-full bg-white">
+
+    <!-- BARRA LATERAL DESKTOP (Fiel às imagens) -->
+    <aside class="hidden md:flex md:w-64 lg:w-72 flex-col justify-between pink-divider-r p-5 shrink-0 sticky top-0 h-screen bg-white">
+      <div class="flex flex-col">
+        <!-- Logo MEOW -->
+        <button onclick="navigateTo('feed')" class="text-left font-meow-heavy text-4xl tracking-tight text-black hover:opacity-80 transition-opacity mb-8 cursor-pointer">
+          MEOW
+        </button>
+
+        <!-- Lista de Usuários Adicionados / Sugeridos -->
+        <div class="flex flex-col gap-4 max-h-[55vh] overflow-y-auto pr-1" id="desktop-friends-list">
+          <!-- Preenchido via JS -->
+        </div>
+
+        <!-- Botão PUBLICAR -->
+        <button onclick="navigateTo('publish')" id="desktop-publish-btn"
+          class="mt-7 text-left font-meow-heavy text-2xl uppercase tracking-tight text-black hover:text-[#FFA6E8] transition-colors cursor-pointer">
+          PUBLICAR
+        </button>
+      </div>
+
+      <!-- Rodapé discreto com status da conta -->
+      <div class="pt-4 border-t border-[#FFA6E8]/60 flex items-center justify-between">
+        <button onclick="navigateTo('profile')" class="flex items-center gap-2.5 text-left group cursor-pointer overflow-hidden">
+          <div id="sidebar-my-avatar" class="w-9 h-9 rounded-full border-2 border-black flex items-center justify-center overflow-hidden shrink-0 bg-white"></div>
+          <span id="sidebar-my-name" class="font-meow-heavy text-xs uppercase truncate group-hover:underline">USUARIO</span>
+        </button>
+        <span class="text-[10px] font-meow-heavy px-2 py-0.5 rounded-full bg-[#FFA6E8]">ONLINE</span>
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL DIREITA (Topo + Conteúdo) -->
+    <div class="flex-1 flex flex-col min-w-0 pb-20 md:pb-6">
+
+      <!-- TOPO (Barra de Pesquisa + Ícones) -->
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm px-4 py-3 md:px-7 md:py-4 flex items-center justify-between gap-3 border-b md:border-b-0 border-[#FFA6E8]/50">
+        <!-- Logo no Mobile -->
+        <button onclick="navigateTo('feed')" class="md:hidden font-meow-heavy text-2xl tracking-tight text-black shrink-0">
+          MEOW
+        </button>
+
+        <!-- Barra de Pesquisa Rosa Pill -->
+        <div class="relative flex-1 max-w-xl">
+          <input id="global-search-input" type="text" placeholder="PESQUISAR PESSOAS OU CLIPS"
+            class="w-full rounded-full bg-[#FFA6E8] text-black placeholder:text-black font-meow-heavy text-[11px] sm:text-xs md:text-sm uppercase px-4 sm:px-6 py-2.5 sm:py-3 outline-none focus:ring-2 focus:ring-black transition-all" />
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 bg-black text-white rounded-full w-5 h-5 text-xs items-center justify-center font-bold">
+            ×
+          </button>
+        </div>
+
+        <!-- Ícones de Navegação no Topo (Desktop e Tablet) -->
+        <nav class="hidden md:flex items-center gap-3 lg:gap-4 shrink-0">
+          <!-- Casa / Feed -->
+          <button onclick="navigateTo('feed')" id="nav-top-feed" title="Início" class="p-1.5 rounded-xl hover:bg-[#FFA6E8]/30 transition-colors cursor-pointer">
+            <svg class="w-8 h-8 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>
+            </svg>
+          </button>
+
+          <!-- Balão de Chat -->
+          <button onclick="navigateTo('chat')" id="nav-top-chat" title="Mensagens" class="relative p-1.5 rounded-xl hover:bg-[#FFA6E8]/30 transition-colors cursor-pointer">
+            <svg class="w-8 h-8 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+              <circle cx="8.5" cy="11.5" r="1" fill="currentColor"/>
+              <circle cx="12" cy="11.5" r="1" fill="currentColor"/>
+              <circle cx="15.5" cy="11.5" r="1" fill="currentColor"/>
+            </svg>
+            <span id="top-unread-dot" class="hidden absolute top-1 right-1 w-3 h-3 rounded-full bg-[#FFA6E8] border-2 border-black"></span>
+          </button>
+
+          <!-- Perfil -->
+          <button onclick="navigateTo('profile')" id="nav-top-profile" title="Meu Perfil" class="p-1 rounded-full hover:ring-2 hover:ring-[#FFA6E8] transition-all cursor-pointer">
+            <div id="top-profile-icon" class="w-9 h-9 rounded-full border-2 border-black flex items-center justify-center overflow-hidden bg-white">
+              <svg class="w-7 h-7 text-black" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z"/>
+              </svg>
+            </div>
+          </button>
+        </nav>
+
+        <!-- Botão de Amigos no Mobile -->
+        <button onclick="navigateTo('friends')" class="md:hidden p-2 rounded-full bg-neutral-100 border border-black shrink-0" title="Pessoas">
+          <svg class="w-5 h-5 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </button>
+      </header>
+
+      <!-- RESULTADOS DA BUSCA (Aparece dinamicamente quando há texto na pesquisa) -->
+      <section id="search-results-panel" class="hidden px-4 md:px-8 py-4 border-b-2 border-[#FFA6E8] bg-neutral-50/70 animate-pop">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-meow-heavy text-sm uppercase">RESULTADOS DA PESQUISA</h2>
+          <button onclick="clearSearch()" class="font-meow-heavy text-xs uppercase text-neutral-500 hover:text-black">FECHAR</button>
+        </div>
+
+        <!-- Pessoas encontradas -->
+        <div class="mb-4">
+          <p class="font-meow-heavy text-[11px] uppercase text-neutral-500 mb-2">PESSOAS</p>
+          <div id="search-users-list" class="flex flex-wrap gap-3"></div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 1: FEED PRINCIPAL (IMAGEM 1) ================= -->
+      <main id="view-feed" class="flex-1 flex flex-col items-center px-4 md:px-8 pt-4 md:pt-6 animate-pop">
+        <!-- Saudação fiel à Imagem 1 -->
+        <div class="text-center mb-6">
+          <h1 class="font-meow-heavy text-2xl sm:text-3xl md:text-4xl uppercase tracking-tight text-black">
+            BEM VINDO AO <span class="text-[#FFA6E8]">MEOW,</span>
+          </h1>
+          <p class="font-meow-heavy text-xl sm:text-2xl text-black mt-0.5">:3</p>
+        </div>
+
+        <!-- Lista Vertical de Clips / Fotos -->
+        <div id="feed-posts-container" class="w-full max-w-md flex flex-col items-center gap-8 pb-8">
+          <!-- Posts renderizados via JS -->
+        </div>
+      </main>
+
+      <!-- ================= VIEW 2: PERFIL (IMAGEM 2) ================= -->
+      <main id="view-profile" class="hidden flex-1 flex flex-col items-center px-4 md:px-8 pt-8 md:pt-12 animate-pop">
+        <!-- Avatar Grande Centralizado fiel à Imagem 2 -->
+        <div class="flex flex-col items-center">
+          <div class="relative group">
+            <div id="profile-big-avatar" class="w-36 h-36 sm:w-44 sm:h-44 rounded-full border-[6px] border-black flex items-center justify-center overflow-hidden bg-white">
+              <svg class="w-28 h-28 text-black" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z"/>
+              </svg>
+            </div>
+            <!-- Botão trocar foto -->
+            <label for="change-avatar-input" title="Alterar foto" class="absolute bottom-1 right-1 bg-[#FFA6E8] border-2 border-black rounded-full p-2.5 cursor-pointer hover:scale-105 transition-transform">
+              <svg class="w-5 h-5 text-black" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+            </label>
+            <input id="change-avatar-input" type="file" accept="image/*" class="hidden" />
+          </div>
+
+          <h2 id="profile-username-display" class="font-meow-heavy text-3xl sm:text-4xl uppercase tracking-tight text-black mt-5 text-center">
+            USUARIO
+          </h2>
+
+          <!-- Estatísticas rápidas -->
+          <div class="flex items-center gap-6 mt-3">
+            <div class="text-center">
+              <span id="profile-posts-count" class="block font-meow-heavy text-lg">0</span>
+              <span class="text-[11px] font-meow-heavy uppercase text-neutral-500">CLIPS</span>
+            </div>
+            <div class="w-0.5 h-6 bg-[#FFA6E8]"></div>
+            <div class="text-center">
+              <span id="profile-friends-count" class="block font-meow-heavy text-lg">0</span>
+              <span class="text-[11px] font-meow-heavy uppercase text-neutral-500">AMIGOS</span>
+            </div>
+          </div>
+
+          <!-- Botão SAIR destacado -->
+          <button onclick="logoutUser()"
+            class="mt-6 px-8 py-3 rounded-full bg-black hover:bg-neutral-800 text-white font-meow-heavy text-sm uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+            </svg>
+            SAIR DA CONTA
+          </button>
+        </div>
+
+        <!-- Minhas Publicações -->
+        <div class="w-full max-w-2xl mt-10 pt-6 border-t-2 border-[#FFA6E8]">
+          <h3 class="font-meow-heavy text-sm uppercase mb-4 text-center">MINHAS PUBLICAÇÕES</h3>
+          <div id="profile-posts-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-4 pb-8">
+            <!-- Grid de posts do usuário -->
+          </div>
+        </div>
+      </main>
+
+      <!-- ================= VIEW 3: PUBLICAR (IMAGEM 3) ================= -->
+      <main id="view-publish" class="hidden flex-1 flex flex-col justify-center px-5 md:px-12 py-6 animate-pop">
+        <div class="w-full max-w-2xl mx-auto flex flex-col gap-8">
+          <!-- Área de Seleção de Foto/Vídeo fiel à Imagem 3 -->
+          <div class="flex flex-col sm:flex-row items-center gap-6">
+            <label for="publish-file-input"
+              class="w-full sm:w-64 h-64 rounded-[32px] border-4 border-dashed border-black hover:border-[#FFA6E8] hover:bg-[#FFA6E8]/10 transition-all flex flex-col items-center justify-center p-5 text-center cursor-pointer relative overflow-hidden group">
+
+              <div id="publish-placeholder" class="flex flex-col items-center">
+                <!-- Ícone de Câmera Sólido Preto fiel à Imagem 3 -->
+                <svg class="w-24 h-24 text-black mb-3 group-hover:scale-105 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                </svg>
+                <span class="font-meow-heavy text-[11px] leading-tight uppercase text-black max-w-[170px]">
+                  SELECIONE UMA FOTO OU VIDEO DO DISPOSITIVO
+                </span>
+              </div>
+
+              <!-- Preview de Imagem ou Vídeo selecionado -->
+              <img id="publish-preview-img" class="hidden absolute inset-0 w-full h-full object-cover" alt="Preview" />
+              <video id="publish-preview-video" class="hidden absolute inset-0 w-full h-full object-cover" autoplay loop muted playsinline></video>
+            </label>
+            <input id="publish-file-input" type="file" accept="image/*,video/*" class="hidden" />
+
+            <!-- Opção alternativa: colar link de imagem/vídeo -->
+            <div class="flex-1 w-full flex flex-col gap-3">
+              <p class="font-meow-heavy text-xs uppercase text-neutral-500">OU COLE UM LINK DIRETO (OPCIONAL):</p>
+              <input id="publish-url-input" type="url" placeholder="HTTPS://..."
+                class="w-full rounded-full bg-neutral-100 border-2 border-black px-4 py-3 font-meow-heavy text-xs outline-none focus:bg-[#FFA6E8]/20" />
+              <button type="button" onclick="clearPublishMedia()" id="clear-media-btn" class="hidden self-start font-meow-heavy text-xs uppercase text-red-500 hover:underline">
+                REMOVER MÍDIA
+              </button>
+            </div>
+          </div>
+
+          <!-- Linha Inferior: TITULO à esquerda e PUBLICAR em rosa à direita (fiel à Imagem 3) -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-2">
+            <input id="publish-title-input" type="text" placeholder="TITULO" maxlength="60"
+              class="flex-1 font-meow-heavy text-2xl sm:text-3xl uppercase text-black placeholder:text-black bg-transparent border-b-4 border-black focus:border-[#FFA6E8] py-2 outline-none transition-colors" />
+
+            <button id="publish-submit-btn" onclick="handlePublishPost()"
+              class="font-meow-heavy text-2xl sm:text-3xl uppercase text-[#FFA6E8] hover:text-black bg-black hover:bg-[#FFA6E8] px-7 py-3 rounded-full transition-all active:scale-95 cursor-pointer text-center">
+              PUBLICAR
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- ================= VIEW 4: CHAT REAL (IMAGEM 4) ================= -->
+      <main id="view-chat" class="hidden flex-1 flex flex-col h-[calc(100vh-130px)] md:h-[calc(100vh-80px)] px-4 md:px-8 pt-2 pb-3 animate-pop">
+        <!-- Cabeçalho do Chat com Nome do Usuário Selecionado (fiel à Imagem 4) -->
+        <div class="flex items-center justify-between pb-3 border-b-2 border-[#FFA6E8]/40">
+          <div class="flex items-center gap-3">
+            <div id="chat-header-avatar" class="w-10 h-10 rounded-full border-2 border-black flex items-center justify-center overflow-hidden bg-white shrink-0">
+              <svg class="w-7 h-7 text-black" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z"/>
+              </svg>
+            </div>
+            <div>
+              <h2 id="chat-partner-name" class="font-meow-heavy text-xl sm:text-2xl uppercase tracking-tight text-black">
+                SELECIONE UM USUÁRIO
+              </h2>
+              <p id="chat-partner-status" class="text-[10px] font-meow-heavy uppercase text-neutral-500">TOQUE EM ALGUÉM PARA CONVERSAR</p>
+            </div>
+          </div>
+
+          <!-- Seletor rápido de contatos no mobile/tablet -->
+          <button onclick="navigateTo('friends')" class="px-3.5 py-1.5 rounded-full bg-[#FFA6E8] font-meow-heavy text-xs uppercase text-black">
+            CONTATOS
+          </button>
+        </div>
+
+        <!-- Área de Mensagens (Balões rosa à direita, cinza à esquerda - fiel à Imagem 4) -->
+        <div id="chat-messages-container" class="flex-1 overflow-y-auto py-4 flex flex-col gap-3 pr-1">
+          <!-- Mensagens renderizadas via JS -->
+        </div>
+
+        <!-- Barra Inferior de Envio (Ícone Galeria + Pill Rosa ESCREVA + Botão Envio - fiel à Imagem 4) -->
+        <form id="chat-send-form" class="pt-2 flex items-center gap-2.5">
+          <!-- Ícone Galeria / Imagem à esquerda -->
+          <label for="chat-image-input" title="Enviar imagem"
+            class="w-11 h-11 rounded-xl border-2 border-[#FFA6E8] text-[#FFA6E8] hover:bg-[#FFA6E8] hover:text-black flex items-center justify-center cursor-pointer transition-colors shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="3" ry="3"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+          </label>
+          <input id="chat-image-input" type="file" accept="image/*" class="hidden" />
+
+          <!-- Campo Rosa Pill 'ESCREVA' -->
+          <input id="chat-message-input" type="text" placeholder="ESCREVA" autocomplete="off"
+            class="flex-1 rounded-full bg-[#FFA6E8] text-black placeholder:text-black font-meow-heavy text-xs sm:text-sm uppercase px-5 py-3.5 outline-none focus:ring-2 focus:ring-black" />
+
+          <!-- Botão Circular Rosa à Direita -->
+          <button type="submit" title="Enviar"
+            class="w-11 h-11 rounded-full bg-[#FFA6E8] hover:bg-[#ff8ee0] active:scale-95 text-black flex items-center justify-center transition-all cursor-pointer shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <rect x="4" y="4" width="16" height="16" rx="3"/>
+            </svg>
+          </button>
+        </form>
+      </main>
+
+      <!-- ================= VIEW 5: PESSOAS / AMIGOS (MOBILE & DESKTOP) ================= -->
+      <main id="view-friends" class="hidden flex-1 flex flex-col px-4 md:px-8 pt-4 pb-8 animate-pop">
+        <div class="max-w-xl w-full mx-auto">
+          <h2 class="font-meow-heavy text-2xl uppercase mb-1">PESSOAS NO MEOW</h2>
+          <p class="font-meow-heavy text-xs uppercase text-neutral-500 mb-5">ADICIONE AMIGOS OU INICIE UM CHAT REAL</p>
+
+          <!-- Meus Amigos Adicionados -->
+          <div class="mb-6">
+            <h3 class="font-meow-heavy text-xs uppercase text-[#FFA6E8] bg-black inline-block px-3 py-1 rounded-full mb-3">
+              MEUS AMIGOS
+            </h3>
+            <div id="friends-page-added-list" class="flex flex-col gap-3"></div>
+          </div>
+
+          <!-- Todas as Pessoas Cadastradas -->
+          <div>
+            <h3 class="font-meow-heavy text-xs uppercase text-black bg-[#FFA6E8] inline-block px-3 py-1 rounded-full mb-3">
+              DESCOBRIR PESSOAS
+            </h3>
+            <div id="friends-page-all-list" class="flex flex-col gap-3"></div>
+          </div>
+        </div>
+      </main>
+
+    </div>
+
+    <!-- BARRA DE NAVEGAÇÃO INFERIOR FIXA PARA CELULAR -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white pink-divider-t px-4 py-2 flex items-center justify-around">
+      <button onclick="navigateTo('feed')" id="nav-mob-feed" class="flex flex-col items-center p-1.5 text-black">
+        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>
+        </svg>
+        <span class="text-[9px] font-meow-heavy uppercase mt-0.5">INÍCIO</span>
+      </button>
+
+      <button onclick="navigateTo('publish')" id="nav-mob-publish" class="flex flex-col items-center p-1.5 text-black">
+        <div class="w-9 h-9 rounded-full bg-[#FFA6E8] border-2 border-black flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+            <path stroke-linecap="round" d="M12 5v14M5 12h14"/>
+          </svg>
+        </div>
+        <span class="text-[9px] font-meow-heavy uppercase mt-0.5">PUBLICAR</span>
+      </button>
+
+      <button onclick="navigateTo('chat')" id="nav-mob-chat" class="relative flex flex-col items-center p-1.5 text-black">
+        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          <circle cx="8.5" cy="11.5" r="1" fill="currentColor"/>
+          <circle cx="12" cy="11.5" r="1" fill="currentColor"/>
+          <circle cx="15.5" cy="11.5" r="1" fill="currentColor"/>
+        </svg>
+        <span class="text-[9px] font-meow-heavy uppercase mt-0.5">CHAT</span>
+      </button>
+
+      <button onclick="navigateTo('profile')" id="nav-mob-profile" class="flex flex-col items-center p-1.5 text-black">
+        <div id="mob-profile-icon" class="w-7 h-7 rounded-full border-2 border-black flex items-center justify-center overflow-hidden">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z"/>
+          </svg>
+        </div>
+        <span class="text-[9px] font-meow-heavy uppercase mt-0.5">PERFIL</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= FIREBASE + LÓGICA COMPLETA ================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      getDoc,
+      getDocs,
+      addDoc,
+      updateDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Configuração do Ambiente Firebase
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'meow-social-default';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let app, auth, db;
+    let firebaseReady = false;
+
+    // Estado Global da Aplicação
+    const SESSION_KEY = 'meow_active_session_v1';
+    const SAVED_ACCOUNTS_KEY = 'meow_device_accounts_v1';
+
+    let state = {
+      currentUser: null,       // { id, username, avatar, friends: [] }
+      authMode: 'login',       // 'login' | 'register'
+      regAvatarDataUrl: '',
+      allUsers: [],
+      allPosts: [],
+      activeView: 'feed',
+      selectedChatUser: null,
+      chatMessages: [],
+      unsubscribeChat: null,
+      publishMediaData: null,  // { type: 'image'|'video', src: '...' }
+      searchQuery: ''
+    };
+
+    // Post inicial padrão (fiel à imagem 1 com gatinho de coroa de flores)
+    const DEFAULT_CAT_POST = {
+      id: 'default-cat-clip',
+      authorId: 'meow-oficial',
+      authorName: 'MEOW OFICIAL',
+      authorAvatar: '',
+      title: 'MIAU :3',
+      mediaType: 'image',
+      mediaUrl: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=700&q=80',
+      likes: ['meow-oficial'],
+      createdAt: 1700000000000
+    };
+
+    // ================= UTILITÁRIOS =================
+    function showToast(msg, isPink = true) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `px-5 py-3 rounded-full border-2 border-black font-meow-heavy text-xs uppercase text-center shadow-lg animate-pop ${
+        isPink ? 'bg-[#FFA6E8] text-black' : 'bg-black text-white'
+      }`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2600);
+    }
+
+    function renderAvatarHTML(avatarUrl, sizeClass = 'w-7 h-7') {
+      if (avatarUrl) {
+        return `<img src="${avatarUrl}" alt="Avatar" class="w-full h-full object-cover" onerror="this.style.display='none'"/>`;
+      }
+      return `
+        <svg class="${sizeClass} text-black" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z"/>
+        </svg>
+      `;
+    }
+
+    // Comprime imagem para caber com folga no Firestore (< 200KB)
+    function compressImageFile(file, maxWidth = 650, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let w = img.width;
+            let h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ================= INICIALIZAÇÃO FIREBASE =================
+    async function initBackend() {
+      try {
+        if (!firebaseConfig) {
+          console.warn('Firebase config ausente.');
+          return;
+        }
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        firebaseReady = true;
+        startRealtimeListeners();
+      } catch (err) {
+        console.error('Erro ao iniciar Firebase:', err);
+      }
+    }
+
+    function getPublicCol(name) {
+      return collection(db, 'artifacts', appId, 'public', 'data', name);
+    }
+
+    // ================= LISTENERS EM TEMPO REAL =================
+    function startRealtimeListeners() {
+      if (!firebaseReady || !auth.currentUser) return;
+
+      // 1. Escutar todos os usuários cadastrados
+      onSnapshot(
+        getPublicCol('meow_users'),
+        (snap) => {
+          const users = [];
+          snap.forEach((docSnap) => {
+            users.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          state.allUsers = users;
+
+          // Sincroniza dados atualizados do usuário logado
+          if (state.currentUser) {
+            const freshMe = users.find((u) => u.id === state.currentUser.id);
+            if (freshMe) {
+              state.currentUser = { ...state.currentUser, ...freshMe };
+              saveSessionLocally(state.currentUser);
+            }
+          }
+          renderFriendsUI();
+          renderProfileUI();
+          if (state.searchQuery) renderSearchResults();
+        },
+        (err) => console.error('Erro snapshot usuários:', err)
+      );
+
+      // 2. Escutar todas as publicações
+      onSnapshot(
+        getPublicCol('meow_posts'),
+        (snap) => {
+          const posts = [];
+          snap.forEach((docSnap) => {
+            posts.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          // Ordenar do mais recente para o mais antigo em memória
+          posts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          state.allPosts = posts;
+          renderFeedUI();
+          renderProfileUI();
+        },
+        (err) => console.error('Erro snapshot posts:', err)
+      );
+    }
+
+    // ================= SESSÃO & AUTENTICAÇÃO =================
+    function saveSessionLocally(userObj) {
+      const safeUser = {
+        id: userObj.id,
+        username: userObj.username,
+        avatar: userObj.avatar || '',
+        friends: userObj.friends || []
+      };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(safeUser));
+
+      // Salva também na lista de contas usadas neste dispositivo para troca rápida
+      try {
+        const list = JSON.parse(localStorage.getItem(SAVED_ACCOUNTS_KEY) || '[]');
+        const filtered = list.filter((item) => item.id !== safeUser.id);
+        filtered.unshift(safeUser);
+        localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(filtered.slice(0, 5)));
+      } catch (_) {}
+    }
+
+    function renderSavedDeviceAccounts() {
+      const box = document.getElementById('saved-accounts-box');
+      const listEl = document.getElementById('saved-accounts-list');
+      let saved = [];
+      try {
+        saved = JSON.parse(localStorage.getItem(SAVED_ACCOUNTS_KEY) || '[]');
+      } catch (_) {}
+
+      if (!saved.length) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      box.classList.remove('hidden');
+      listEl.innerHTML = saved
+        .map(
+          (acc) => `
+          <button type="button" onclick="quickLoginDevice('${acc.id}')"
+            class="flex items-center gap-2 px-3.5 py-2 rounded-full border-2 border-black bg-white hover:bg-[#FFA6E8] transition-colors cursor-pointer">
+            <div class="w-6 h-6 rounded-full border border-black overflow-hidden flex items-center justify-center">
+              ${renderAvatarHTML(acc.avatar, 'w-4 h-4')}
+            </div>
+            <span class="font-meow-heavy text-xs uppercase">${acc.username}</span>
+          </button>
+        `
+        )
+        .join('');
+    }
+
+    window.quickLoginDevice = async function (userId) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SAVED_ACCOUNTS_KEY) || '[]');
+        const found = saved.find((u) => u.id === userId);
+        if (!found) return;
+
+        if (firebaseReady) {
+          const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'meow_users', userId));
+          if (snap.exists()) {
+            enterApp({ id: snap.id, ...snap.data() });
+            return;
+          }
+        }
+        enterApp(found);
+      } catch (e) {
+        showToast('ERRO AO ENTRAR RÁPIDO', false);
+      }
+    };
+
+    function setAuthMode(mode) {
+      state.authMode = mode;
+      const loginTab = document.getElementById('tab-login-btn');
+      const regTab = document.getElementById('tab-register-btn');
+      const avatarBox = document.getElementById('register-avatar-box');
+      const submitBtn = document.getElementById('auth-submit-btn');
+
+      if (mode === 'login') {
+        loginTab.className = 'flex-1 py-2.5 rounded-full font-meow-heavy text-xs sm:text-sm uppercase transition-all bg-[#FFA6E8] text-black';
+        regTab.className = 'flex-1 py-2.5 rounded-full font-meow-heavy text-xs sm:text-sm uppercase transition-all text-black hover:bg-white/60';
+        avatarBox.classList.add('hidden');
+        avatarBox.classList.remove('flex');
+        submitBtn.textContent = 'ENTRAR NO MEOW :3';
+      } else {
+        regTab.className = 'flex-1 py-2.5 rounded-full font-meow-heavy text-xs sm:text-sm uppercase transition-all bg-[#FFA6E8] text-black';
+        loginTab.className = 'flex-1 py-2.5 rounded-full font-meow-heavy text-xs sm:text-sm uppercase transition-all text-black hover:bg-white/60';
+        avatarBox.classList.remove('hidden');
+        avatarBox.classList.add('flex');
+        submitBtn.textContent = 'CRIAR CONTA :3';
+      }
+    }
+
+    document.getElementById('tab-login-btn').addEventListener('click', () => setAuthMode('login'));
+    document.getElementById('tab-register-btn').addEventListener('click', () => setAuthMode('register'));
+
+    // Preview avatar no cadastro
+    document.getElementById('reg-avatar-input').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 300, 0.75);
+        state.regAvatarDataUrl = compressed;
+        document.getElementById('reg-avatar-preview').innerHTML = `<img src="${compressed}" class="w-full h-full object-cover" />`;
+      } catch (err) {
+        showToast('ERRO AO CARREGAR FOTO', false);
+      }
+    });
+
+    // Submit Login ou Cadastro
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rawUser = document.getElementById('auth-username').value.trim().toUpperCase();
+      const password = document.getElementById('auth-password').value.trim();
+
+      if (!rawUser || !password) {
+        showToast('PREENCHA USUÁRIO E SENHA', false);
+        return;
+      }
+
+      const cleanId = rawUser.replace(/[^A-Z0-9_]/g, '_');
+      if (!cleanId) {
+        showToast('USE LETRAS OU NÚMEROS NO USUÁRIO', false);
+        return;
+      }
+
+      const submitBtn = document.getElementById('auth-submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'AGUARDE...';
+
+      try {
+        if (!firebaseReady) {
+          await initBackend();
+        }
+
+        const userRef = doc(db, 'artifacts', appId, 'public', 'data', 'meow_users', cleanId);
+        const existingSnap = await getDoc(userRef);
+
+        if (state.authMode === 'register') {
+          if (existingSnap.exists()) {
+            showToast('ESSE USUÁRIO JÁ EXISTE!', false);
+            return;
+          }
+          const newUser = {
+            id: cleanId,
+            username: rawUser,
+            password: password,
+            avatar: state.regAvatarDataUrl || '',
+            friends: [],
+            createdAt: Date.now()
+          };
+          await setDoc(userRef, newUser);
+          showToast('CONTA CRIADA COM SUCESSO! :3');
+          enterApp(newUser);
+        } else {
+          if (!existingSnap.exists()) {
+            showToast('CONTA NÃO ENCONTRADA. CRIE UMA!', false);
+            return;
+          }
+          const data = existingSnap.data();
+          if (data.password !== password) {
+            showToast('SENHA INCORRETA!', false);
+            return;
+          }
+          showToast(`BEM-VINDO DE VOLTA, ${data.username}!`);
+          enterApp({ id: existingSnap.id, ...data });
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('ERRO DE CONEXÃO. TENTE NOVAMENTE.', false);
+      } finally {
+        submitBtn.disabled = false;
+        setAuthMode(state.authMode);
+      }
+    });
+
+    function enterApp(userObj) {
+      state.currentUser = {
+        id: userObj.id,
+        username: userObj.username,
+        avatar: userObj.avatar || '',
+        friends: userObj.friends || []
+      };
+      saveSessionLocally(state.currentUser);
+
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      updateHeaderAndSidebarUser();
+      renderFriendsUI();
+      renderFeedUI();
+      renderProfileUI();
+      navigateTo('feed');
+    }
+
+    window.logoutUser = function () {
+      localStorage.removeItem(SESSION_KEY);
+      if (state.unsubscribeChat) {
+        state.unsubscribeChat();
+        state.unsubscribeChat = null;
+      }
+      state.currentUser = null;
+      state.selectedChatUser = null;
+      document.getElementById('auth-username').value = '';
+      document.getElementById('auth-password').value = '';
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      renderSavedDeviceAccounts();
+      showToast('VOCÊ SAIU DA CONTA', false);
+    };
+
+    function updateHeaderAndSidebarUser() {
+      if (!state.currentUser) return;
+      const avatarHTML = renderAvatarHTML(state.currentUser.avatar, 'w-6 h-6');
+      document.getElementById('sidebar-my-avatar').innerHTML = avatarHTML;
+      document.getElementById('sidebar-my-name').textContent = state.currentUser.username;
+      document.getElementById('top-profile-icon').innerHTML = renderAvatarHTML(state.currentUser.avatar, 'w-7 h-7');
+      document.getElementById('mob-profile-icon').innerHTML = renderAvatarHTML(state.currentUser.avatar, 'w-5 h-5');
+    }
+
+    // ================= NAVEGAÇÃO ENTRE TELAS =================
+    window.navigateTo = function (viewName) {
+      state.activeView = viewName;
+      const views = ['feed', 'profile', 'publish', 'chat', 'friends'];
+      views.forEach((v) => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) {
+          if (v === viewName) el.classList.remove('hidden');
+          else el.classList.add('hidden');
+        }
+      });
+
+      // Destaque visual nos botões de navegação
+      const pubBtn = document.getElementById('desktop-publish-btn');
+      if (pubBtn) {
+        pubBtn.classList.toggle('text-[#FFA6E8]', viewName === 'publish');
+      }
+
+      if (viewName === 'chat' && !state.selectedChatUser) {
+        // Se não tiver ninguém selecionado, tenta abrir o primeiro amigo
+        const myFriendsIds = state.currentUser?.friends || [];
+        const firstFriend = state.allUsers.find((u) => myFriendsIds.includes(u.id)) ||
+                            state.allUsers.find((u) => u.id !== state.currentUser?.id);
+        if (firstFriend) {
+          openChatWithUser(firstFriend.id);
+        } else {
+          renderChatMessagesUI();
+        }
+      }
+
+      if (viewName === 'friends') {
+        renderFriendsPageUI();
+      }
+    };
+
+    // ================= FEED PRINCIPAL (IMAGEM 1) =================
+    function renderFeedUI() {
+      const container = document.getElementById('feed-posts-container');
+      let postsToRender = state.allPosts.length > 0 ? state.allPosts : [DEFAULT_CAT_POST];
+
+      if (state.searchQuery) {
+        const q = state.searchQuery.toLowerCase();
+        postsToRender = postsToRender.filter(
+          (p) =>
+            (p.title && p.title.toLowerCase().includes(q)) ||
+            (p.authorName && p.authorName.toLowerCase().includes(q))
+        );
+      }
+
+      if (postsToRender.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12">
+            <p class="font-meow-heavy text-lg uppercase">NENHUM CLIP ENCONTRADO :3</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = postsToRender
+        .map((post) => {
+          const liked = Array.isArray(post.likes) && state.currentUser && post.likes.includes(state.currentUser.id);
+          const likesCount = Array.isArray(post.likes) ? post.likes.length : 0;
+          const isOwn = state.currentUser && post.authorId === state.currentUser.id;
+          const isFriend = state.currentUser?.friends?.includes(post.authorId);
+
+          const mediaElement =
+            post.mediaType === 'video'
+              ? `<video src="${post.mediaUrl}" class="w-full h-full object-cover" controls playsinline loop></video>`
+              : `<img src="${post.mediaUrl}" alt="${post.title || 'Clip MEOW'}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/400x600/FFA6E8/000000?text=MEOW+:3'"/>`;
+
+          return `
+            <article class="w-full max-w-[330px] sm:max-w-[360px] flex flex-col items-center">
+              <!-- Card vertical com cantos bem arredondados fiel à Imagem 1 -->
+              <div class="w-full aspect-[9/14] rounded-[36px] overflow-hidden bg-neutral-100 relative shadow-sm border-2 border-black/10">
+                ${mediaElement}
+
+                <!-- Overlay superior discreto com autor -->
+                <div class="absolute top-3 inset-x-3 flex items-center justify-between bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-full border border-black">
+                  <button onclick="openUserProfileOrChat('${post.authorId}')" class="flex items-center gap-2 overflow-hidden cursor-pointer">
+                    <div class="w-6 h-6 rounded-full border border-black overflow-hidden flex items-center justify-center bg-white shrink-0">
+                      ${renderAvatarHTML(post.authorAvatar, 'w-4 h-4')}
+                    </div>
+                    <span class="font-meow-heavy text-[11px] uppercase truncate">${post.authorName || 'USUARIO'}</span>
+                  </button>
+
+                  ${
+                    !isOwn && post.authorId !== 'meow-oficial'
+                      ? `<button onclick="toggleAddFriend('${post.authorId}')"
+                          class="text-[10px] font-meow-heavy uppercase px-2.5 py-0.5 rounded-full ${
+                            isFriend ? 'bg-black text-white' : 'bg-[#FFA6E8] text-black'
+                          } cursor-pointer">
+                          ${isFriend ? 'AMIGO ✓' : '+ ADD'}
+                        </button>`
+                      : ''
+                  }
+                </div>
+              </div>
+
+              <!-- Barra inferior do Clip: Título + Curtir -->
+              <div class="w-full px-3 pt-2.5 flex items-center justify-between gap-2">
+                <p class="font-meow-heavy text-sm uppercase truncate">${post.title || 'SEM TÍTULO'}</p>
+                <button onclick="toggleLikePost('${post.id}')"
+                  class="flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-black font-meow-heavy text-xs transition-transform active:scale-90 cursor-pointer ${
+                    liked ? 'bg-[#FFA6E8] text-black' : 'bg-white text-black'
+                  }">
+                  <span>♥</span>
+                  <span>${likesCount}</span>
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    window.toggleLikePost = async function (postId) {
+      if (!state.currentUser || postId === 'default-cat-clip') {
+        showToast('MIAU! CURTIDO :3');
+        return;
+      }
+      if (!firebaseReady) return;
+      try {
+        const post = state.allPosts.find((p) => p.id === postId);
+        if (!post) return;
+        const currentLikes = Array.isArray(post.likes) ? [...post.likes] : [];
+        const idx = currentLikes.indexOf(state.currentUser.id);
+        if (idx >= 0) currentLikes.splice(idx, 1);
+        else currentLikes.push(state.currentUser.id);
+
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'meow_posts', postId), {
+          likes: currentLikes
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    };
+
+    // ================= PUBLICAR (IMAGEM 3) =================
+    document.getElementById('publish-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const isVideo = file.type.startsWith('video/');
+      const placeholder = document.getElementById('publish-placeholder');
+      const prevImg = document.getElementById('publish-preview-img');
+      const prevVid = document.getElementById('publish-preview-video');
+      const clearBtn = document.getElementById('clear-media-btn');
+
+      if (isVideo) {
+        if (file.size > 900 * 1024) {
+          showToast('VÍDEO MUITO GRANDE! USE ATÉ 900KB OU COLE UM LINK MP4.', false);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          state.publishMediaData = { type: 'video', src: ev.target.result };
+          placeholder.classList.add('hidden');
+          prevImg.classList.add('hidden');
+          prevVid.src = ev.target.result;
+          prevVid.classList.remove('hidden');
+          clearBtn.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      } else {
+        try {
+          const compressed = await compressImageFile(file, 720, 0.78);
+          state.publishMediaData = { type: 'image', src: compressed };
+          placeholder.classList.add('hidden');
+          prevVid.classList.add('hidden');
+          prevImg.src = compressed;
+          prevImg.classList.remove('hidden');
+          clearBtn.classList.remove('hidden');
+        } catch (err) {
+          showToast('ERRO AO PROCESSAR IMAGEM', false);
+        }
+      }
+    });
+
+    document.getElementById('publish-url-input').addEventListener('input', (e) => {
+      const url = e.target.value.trim();
+      const placeholder = document.getElementById('publish-placeholder');
+      const prevImg = document.getElementById('publish-preview-img');
+      const prevVid = document.getElementById('publish-preview-video');
+      const clearBtn = document.getElementById('clear-media-btn');
+
+      if (!url) {
+        if (!state.publishMediaData) clearPublishMedia();
+        return;
+      }
+
+      const isVid = /\.(mp4|webm|ogg)(\?.*)?$/i.test(url);
+      state.publishMediaData = { type: isVid ? 'video' : 'image', src: url };
+      placeholder.classList.add('hidden');
+      clearBtn.classList.remove('hidden');
+
+      if (isVid) {
+        prevImg.classList.add('hidden');
+        prevVid.src = url;
+        prevVid.classList.remove('hidden');
+      } else {
+        prevVid.classList.add('hidden');
+        prevImg.src = url;
+        prevImg.classList.remove('hidden');
+      }
+    });
+
+    window.clearPublishMedia = function () {
+      state.publishMediaData = null;
+      document.getElementById('publish-file-input').value = '';
+      document.getElementById('publish-url-input').value = '';
+      document.getElementById('publish-placeholder').classList.remove('hidden');
+      document.getElementById('publish-preview-img').classList.add('hidden');
+      document.getElementById('publish-preview-video').classList.add('hidden');
+      document.getElementById('clear-media-btn').classList.add('hidden');
+    };
+
+    window.handlePublishPost = async function () {
+      if (!state.currentUser) return;
+      const title = document.getElementById('publish-title-input').value.trim().toUpperCase();
+
+      if (!state.publishMediaData || !state.publishMediaData.src) {
+        showToast('SELECIONE UMA FOTO OU VÍDEO PRIMEIRO!', false);
+        return;
+      }
+
+      const btn = document.getElementById('publish-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'ENVIANDO...';
+
+      try {
+        if (!firebaseReady) await initBackend();
+
+        await addDoc(getPublicCol('meow_posts'), {
+          authorId: state.currentUser.id,
+          authorName: state.currentUser.username,
+          authorAvatar: state.currentUser.avatar || '',
+          title: title || 'MEOW :3',
+          mediaType: state.publishMediaData.type,
+          mediaUrl: state.publishMediaData.src,
+          likes: [],
+          createdAt: Date.now()
+        });
+
+        document.getElementById('publish-title-input').value = '';
+        clearPublishMedia();
+        showToast('PUBLICADO COM SUCESSO! :3');
+        navigateTo('feed');
+      } catch (err) {
+        console.error(err);
+        showToast('ERRO AO PUBLICAR. TENTE UMA IMAGEM MENOR.', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'PUBLICAR';
+      }
+    };
+
+    // ================= ADICIONAR PESSOAS & BARRA LATERAL =================
+    window.toggleAddFriend = async function (targetUserId) {
+      if (!state.currentUser || targetUserId === state.currentUser.id) return;
+      if (!firebaseReady) return;
+
+      try {
+        const myFriends = Array.isArray(state.currentUser.friends) ? [...state.currentUser.friends] : [];
+        const idx = myFriends.indexOf(targetUserId);
+        let added = false;
+
+        if (idx >= 0) {
+          myFriends.splice(idx, 1);
+        } else {
+          myFriends.push(targetUserId);
+          added = true;
+        }
+
+        state.currentUser.friends = myFriends;
+        saveSessionLocally(state.currentUser);
+
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'meow_users', state.currentUser.id), {
+          friends: myFriends
+        });
+
+        showToast(added ? 'PESSOA ADICIONADA! :3' : 'REMOVIDO DOS AMIGOS', added);
+        renderFriendsUI();
+        renderFriendsPageUI();
+        if (state.searchQuery) renderSearchResults();
+      } catch (err) {
+        console.error(err);
+        showToast('ERRO AO ATUALIZAR AMIGO', false);
+      }
+    };
+
+    function renderFriendsUI() {
+      const desktopList = document.getElementById('desktop-friends-list');
+      if (!state.currentUser) return;
+
+      const others = state.allUsers.filter((u) => u.id !== state.currentUser.id);
+      const myFriendsIds = state.currentUser.friends || [];
+
+      // Prioriza amigos adicionados, mas também mostra sugestões se houver poucos
+      const friendsFirst = [
+        ...others.filter((u) => myFriendsIds.includes(u.id)),
+        ...others.filter((u) => !myFriendsIds.includes(u.id)).slice(0, 4)
+      ];
+
+      if (friendsFirst.length === 0) {
+        desktopList.innerHTML = `
+          <div class="text-xs font-meow-heavy uppercase text-neutral-400">
+            PESQUISE ACIMA PARA ADICIONAR PESSOAS :3
+          </div>
+        `;
+        return;
+      }
+
+      desktopList.innerHTML = friendsFirst
+        .map((user) => {
+          const isActiveChat = state.activeView === 'chat' && state.selectedChatUser?.id === user.id;
+          return `
+            <button onclick="openChatWithUser('${user.id}')"
+              class="flex items-center gap-3 text-left group p-1.5 rounded-full transition-colors cursor-pointer ${
+                isActiveChat ? 'bg-[#FFA6E8]/40' : 'hover:bg-neutral-100'
+              }">
+              <div class="w-11 h-11 rounded-full border-[3px] border-black flex items-center justify-center overflow-hidden bg-white shrink-0">
+                ${renderAvatarHTML(user.avatar, 'w-7 h-7')}
+              </div>
+              <div class="min-w-0 flex-1">
+                <span class="block font-meow-heavy text-base uppercase tracking-tight truncate text-black group-hover:underline">
+                  ${user.username}
+                </span>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function renderFriendsPageUI() {
+      if (!state.currentUser) return;
+      const addedContainer = document.getElementById('friends-page-added-list');
+      const allContainer = document.getElementById('friends-page-all-list');
+
+      const others = state.allUsers.filter((u) => u.id !== state.currentUser.id);
+      const myFriendsIds = state.currentUser.friends || [];
+
+      const addedUsers = others.filter((u) => myFriendsIds.includes(u.id));
+      const discoverUsers = others.filter((u) => !myFriendsIds.includes(u.id));
+
+      addedContainer.innerHTML =
+        addedUsers.length === 0
+          ? `<p class="font-meow-heavy text-xs uppercase text-neutral-400">VOCÊ AINDA NÃO ADICIONOU NINGUÉM.</p>`
+          : addedUsers.map((u) => createUserRowCard(u, true)).join('');
+
+      allContainer.innerHTML =
+        discoverUsers.length === 0
+          ? `<p class="font-meow-heavy text-xs uppercase text-neutral-400">NENHUM OUTRO USUÁRIO ENCONTRADO.</p>`
+          : discoverUsers.map((u) => createUserRowCard(u, false)).join('');
+    }
+
+    function createUserRowCard(user, isFriend) {
+      return `
+        <div class="flex items-center justify-between p-3 rounded-2xl border-2 border-black bg-white">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-full border-2 border-black flex items-center justify-center overflow-hidden bg-white shrink-0">
+              ${renderAvatarHTML(user.avatar, 'w-7 h-7')}
+            </div>
+            <span class="font-meow-heavy text-sm uppercase truncate">${user.username}</span>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="openChatWithUser('${user.id}')"
+              class="px-3.5 py-2 rounded-full bg-[#FFA6E8] hover:bg-[#ff8ee0] font-meow-heavy text-xs uppercase text-black cursor-pointer">
+              CHAT
+            </button>
+            <button onclick="toggleAddFriend('${user.id}')"
+              class="px-3.5 py-2 rounded-full border-2 border-black font-meow-heavy text-xs uppercase cursor-pointer ${
+                isFriend ? 'bg-black text-white' : 'bg-white text-black hover:bg-neutral-100'
+              }">
+              ${isFriend ? 'AMIGO ✓' : '+ ADD'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // ================= PESQUISA EM TEMPO REAL =================
+    document.getElementById('global-search-input').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value.trim();
+      const clearBtn = document.getElementById('clear-search-btn');
+      const panel = document.getElementById('search-results-panel');
+
+      if (state.searchQuery) {
+        clearBtn.classList.remove('hidden');
+        clearBtn.classList.add('flex');
+        panel.classList.remove('hidden');
+        renderSearchResults();
+      } else {
+        clearBtn.classList.add('hidden');
+        clearBtn.classList.remove('flex');
+        panel.classList.add('hidden');
+      }
+      renderFeedUI();
+    });
+
+    window.clearSearch = function () {
+      state.searchQuery = '';
+      document.getElementById('global-search-input').value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      document.getElementById('search-results-panel').classList.add('hidden');
+      renderFeedUI();
+    };
+
+    function renderSearchResults() {
+      const q = state.searchQuery.toLowerCase();
+      const listEl = document.getElementById('search-users-list');
+      const matchedUsers = state.allUsers.filter(
+        (u) => u.id !== state.currentUser?.id && u.username.toLowerCase().includes(q)
+      );
+
+      if (matchedUsers.length === 0) {
+        listEl.innerHTML = `<span class="font-meow-heavy text-xs uppercase text-neutral-400">NENHUMA PESSOA COM ESSE NOME</span>`;
+        return;
+      }
+
+      listEl.innerHTML = matchedUsers
+        .map((u) => {
+          const isFriend = state.currentUser?.friends?.includes(u.id);
+          return `
+            <div class="flex items-center gap-2.5 bg-white border-2 border-black rounded-full pl-2 pr-3 py-1.5">
+              <div class="w-7 h-7 rounded-full border border-black overflow-hidden flex items-center justify-center">
+                ${renderAvatarHTML(u.avatar, 'w-5 h-5')}
+              </div>
+              <span class="font-meow-heavy text-xs uppercase">${u.username}</span>
+              <button onclick="toggleAddFriend('${u.id}')"
+                class="px-2.5 py-0.5 rounded-full font-meow-heavy text-[10px] uppercase cursor-pointer ${
+                  isFriend ? 'bg-black text-white' : 'bg-[#FFA6E8] text-black'
+                }">
+                ${isFriend ? 'AMIGO' : '+ ADICIONAR'}
+              </button>
+              <button onclick="openChatWithUser('${u.id}')"
+                class="px-2.5 py-0.5 rounded-full border border-black font-meow-heavy text-[10px] uppercase hover:bg-[#FFA6E8] cursor-pointer">
+                MSG
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // ================= CHAT REAL EM TEMPO REAL (IMAGEM 4) =================
+    window.openUserProfileOrChat = function (userId) {
+      if (!state.currentUser || userId === 'meow-oficial') return;
+      if (userId === state.currentUser.id) {
+        navigateTo('profile');
+      } else {
+        openChatWithUser(userId);
+      }
+    };
+
+    window.openChatWithUser = function (targetUserId) {
+      const target = state.allUsers.find((u) => u.id === targetUserId);
+      if (!target || !state.currentUser) return;
+
+      state.selectedChatUser = target;
+      document.getElementById('chat-partner-name').textContent = target.username;
+      document.getElementById('chat-partner-status').textContent = 'CONVERSA DIRETA • TEMPO REAL';
+      document.getElementById('chat-header-avatar').innerHTML = renderAvatarHTML(target.avatar, 'w-7 h-7');
+
+      navigateTo('chat');
+      renderFriendsUI();
+
+      // Gera ID determinístico da sala entre os 2 usuários
+      const roomId = [state.currentUser.id, target.id].sort().join('__');
+
+      if (state.unsubscribeChat) {
+        state.unsubscribeChat();
+        state.unsubscribeChat = null;
+      }
+
+      if (!firebaseReady) return;
+
+      const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', `meow_chat_${roomId}`);
+      state.unsubscribeChat = onSnapshot(
+        msgsCol,
+        (snap) => {
+          const msgs = [];
+          snap.forEach((docSnap) => {
+            msgs.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          state.chatMessages = msgs;
+          renderChatMessagesUI();
+        },
+        (err) => console.error('Erro chat snapshot:', err)
+      );
+    };
+
+    function renderChatMessagesUI() {
+      const container = document.getElementById('chat-messages-container');
+
+      if (!state.selectedChatUser) {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center p-6">
+            <p class="font-meow-heavy text-lg uppercase">NINGUÉM SELECIONADO AINDA :3</p>
+            <button onclick="navigateTo('friends')" class="mt-3 px-5 py-2.5 rounded-full bg-[#FFA6E8] font-meow-heavy text-xs uppercase text-black cursor-pointer">
+              ESCOLHER PESSOA PARA CONVERSAR
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.chatMessages.length === 0) {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center p-6 opacity-60">
+            <p class="font-meow-heavy text-sm uppercase">DIGA OI PARA ${state.selectedChatUser.username} :3</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Balões fiéis à Imagem 4: enviados em rosa #FFA6E8 à direita, recebidos em cinza #BDBDBD à esquerda
+      container.innerHTML = state.chatMessages
+        .map((m) => {
+          const isMine = m.senderId === state.currentUser?.id;
+          const bubbleStyle = isMine
+            ? 'self-end bg-[#FFA6E8] text-black'
+            : 'self-start bg-[#BDBDBD] text-black';
+
+          return `
+            <div class="max-w-[78%] sm:max-w-[65%] ${bubbleStyle} rounded-full px-5 py-3 shadow-xs animate-pop">
+              ${
+                m.imageUrl
+                  ? `<img src="${m.imageUrl}" alt="Imagem" class="rounded-2xl max-h-56 object-cover mb-1.5" />`
+                  : ''
+              }
+              ${
+                m.text
+                  ? `<p class="font-meow-heavy text-xs sm:text-sm uppercase break-words leading-snug">${m.text}</p>`
+                  : ''
+              }
+            </div>
+          `;
+        })
+        .join('');
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // Enviar mensagem de texto no chat
+    document.getElementById('chat-send-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.selectedChatUser || !state.currentUser) {
+        showToast('SELECIONE UMA PESSOA PRIMEIRO!', false);
+        return;
+      }
+      const input = document.getElementById('chat-message-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      await sendChatMessagePayload({ text, imageUrl: '' });
+    });
+
+    // Enviar imagem pelo ícone de galeria no chat
+    document.getElementById('chat-image-input').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !state.selectedChatUser || !state.currentUser) return;
+      try {
+        const compressed = await compressImageFile(file, 600, 0.72);
+        await sendChatMessagePayload({ text: '', imageUrl: compressed });
+      } catch (err) {
+        showToast('ERRO AO ENVIAR IMAGEM', false);
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    async function sendChatMessagePayload({ text, imageUrl }) {
+      if (!firebaseReady || !state.selectedChatUser || !state.currentUser) return;
+      try {
+        const roomId = [state.currentUser.id, state.selectedChatUser.id].sort().join('__');
+        const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', `meow_chat_${roomId}`);
+        await addDoc(msgsCol, {
+          senderId: state.currentUser.id,
+          senderName: state.currentUser.username,
+          text: text,
+          imageUrl: imageUrl,
+          createdAt: Date.now()
+        });
+      } catch (err) {
+        console.error(err);
+        showToast('ERRO AO ENVIAR MENSAGEM', false);
+      }
+    }
+
+    // ================= PERFIL DO USUÁRIO (IMAGEM 2) =================
+    function renderProfileUI() {
+      if (!state.currentUser) return;
+      document.getElementById('profile-username-display').textContent = state.currentUser.username;
+      document.getElementById('profile-big-avatar').innerHTML = renderAvatarHTML(state.currentUser.avatar, 'w-28 h-28');
+
+      const myPosts = state.allPosts.filter((p) => p.authorId === state.currentUser.id);
+      document.getElementById('profile-posts-count').textContent = myPosts.length;
+      document.getElementById('profile-friends-count').textContent = (state.currentUser.friends || []).length;
+
+      const grid = document.getElementById('profile-posts-grid');
+      if (myPosts.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-8">
+            <p class="font-meow-heavy text-xs uppercase text-neutral-400">NENHUMA PUBLICAÇÃO AINDA :3</p>
+            <button onclick="navigateTo('publish')" class="mt-3 px-5 py-2 rounded-full bg-[#FFA6E8] font-meow-heavy text-xs uppercase text-black cursor-pointer">
+              PUBLICAR AGORA
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = myPosts
+        .map(
+          (p) => `
+          <div class="aspect-[9/14] rounded-3xl overflow-hidden border-2 border-black relative bg-neutral-100">
+            ${
+              p.mediaType === 'video'
+                ? `<video src="${p.mediaUrl}" class="w-full h-full object-cover" muted playsinline></video>`
+                : `<img src="${p.mediaUrl}" alt="${p.title}" class="w-full h-full object-cover" />`
+            }
+            <div class="absolute bottom-2 inset-x-2 bg-white/90 px-2.5 py-1 rounded-full text-center">
+              <span class="font-meow-heavy text-[10px] uppercase truncate block">${p.title}</span>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    // Alterar foto de perfil dentro da tela de Perfil
+    document.getElementById('change-avatar-input').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !state.currentUser) return;
+      try {
+        const compressed = await compressImageFile(file, 320, 0.78);
+        state.currentUser.avatar = compressed;
+        saveSessionLocally(state.currentUser);
+        updateHeaderAndSidebarUser();
+        renderProfileUI();
+
+        if (firebaseReady) {
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'meow_users', state.currentUser.id), {
+            avatar: compressed
+          });
+        }
+        showToast('FOTO ATUALIZADA! :3');
+      } catch (err) {
+        showToast('ERRO AO ATUALIZAR FOTO', false);
+      }
+    });
+
+    // ================= BOOT INICIAL (AUTO-LOGIN SE JÁ LOGADO) =================
+    window.addEventListener('DOMContentLoaded', async () => {
+      await initBackend();
+
+      try {
+        const savedSession = localStorage.getItem(SESSION_KEY);
+        if (savedSession) {
+          const parsed = JSON.parse(savedSession);
+          if (parsed && parsed.id && parsed.username) {
+            enterApp(parsed);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      // Caso contrário, exibe a tela de login
+      document.getElementById('auth-screen').classList.remove('hidden');
+      renderSavedDeviceAccounts();
+    });
+  </script>
+</body>
+</html>
