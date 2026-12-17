@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TSELUY FUNK - @yunmaho</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter & Orbitron -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        'neon-pink': '#ff007f',
+                        'neon-purple': '#9d00ff',
+                        'neon-cyan': '#00f3ff',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Reset e fundo dark mode com brilho neon */
+        body {
+            background-color: #07050f;
+            background-image:
+                radial-gradient(circle at 15% 15%, rgba(157, 0, 255, 0.22) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(255, 0, 127, 0.18) 0%, transparent 45%),
+                radial-gradient(circle at 50% 50%, rgba(0, 243, 255, 0.05) 0%, transparent 60%);
+            min-height: 100vh;
+            color: #f3f4f6;
+        }
+
+        /* Card glassmorphism */
+        .player-card {
+            background: rgba(15, 11, 26, 0.82);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 40px rgba(157, 0, 255, 0.12);
+        }
+
+        /* Capa do álbum estilizada */
+        .album-art {
+            background: linear-gradient(135deg, #1b0b2e 0%, #3b0764 45%, #831843 100%);
+            transition: box-shadow 0.3s ease, transform 0.3s ease;
+        }
+
+        /* Animação de pulso (~130 BPM) apenas quando está tocando */
+        .album-playing {
+            box-shadow: 0 0 35px rgba(255, 0, 127, 0.5), 0 0 65px rgba(157, 0, 255, 0.35);
+            animation: coverPulse 0.46s ease-in-out infinite alternate;
+        }
+
+        @keyframes coverPulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.028); }
+        }
+
+        /* Rotação lenta do disco interno */
+        .animate-spin-slow {
+            animation: spinSlow 6s linear infinite;
+        }
+
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Estilo customizado para barra de progresso e volume */
+        input[type="range"].neon-range {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.12);
+            height: 6px;
+            border-radius: 9999px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"].neon-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #00f3ff;
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.9);
+            border: 2px solid #ffffff;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"].neon-range::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        input[type="range"].neon-range::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #00f3ff;
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.9);
+            border: 2px solid #ffffff;
+            cursor: pointer;
+        }
+
+        /* Camada oculta do YouTube Player oficial (mantém o áudio ativo no DOM) */
+        #yt-hidden-layer {
+            position: fixed;
+            bottom: 0;
+            right: 0;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased flex items-center justify-center p-4 sm:p-6">
+
+    <!-- Container Principal do Reprodutor -->
+    <main class="player-card w-full max-w-md rounded-3xl p-5 sm:p-6 relative overflow-hidden">
+
+        <!-- Cabeçalho: Status da Fonte de Áudio + Badge -->
+        <div class="flex items-center justify-between mb-5">
+            <div class="flex items-center gap-2">
+                <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></span>
+                <span id="audioSourceLabel" class="text-[11px] font-semibold uppercase tracking-widest text-gray-300">
+                    YouTube API (Oculto)
+                </span>
+            </div>
+            <span class="text-[10px] font-display font-bold px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-neon-pink tracking-wider">
+                OFICIAL
+            </span>
+        </div>
+
+        <!-- Capa do Álbum Estilizada -->
+        <div id="albumArt" class="album-art relative w-full aspect-square max-h-64 mx-auto rounded-2xl border border-white/15 flex flex-col items-center justify-center overflow-hidden mb-5">
+            <!-- Grade decorativa neon -->
+            <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(rgba(0,243,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,0,127,0.4) 1px, transparent 1px); background-size: 26px 26px;"></div>
+
+            <!-- Disco / Ícone central -->
+            <div id="discIcon" class="relative z-10 w-24 h-24 rounded-full bg-black/50 border-2 border-neon-cyan/60 flex items-center justify-center shadow-[0_0_25px_rgba(0,243,255,0.3)] mb-3">
+                <div class="w-16 h-16 rounded-full border border-neon-pink/50 flex items-center justify-center">
+                    <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-neon-pink to-neon-cyan flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-black"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative z-10 text-center px-4">
+                <p class="font-display font-extrabold text-lg sm:text-xl tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-neon-cyan via-white to-neon-pink drop-shadow">
+                    TSELUY FUNK
+                </p>
+                <p class="text-xs text-gray-300 font-medium tracking-wider mt-0.5">@yunmaho</p>
+            </div>
+        </div>
+
+        <!-- Informações da Faixa + Botão Favoritar -->
+        <div class="flex items-center justify-between gap-3 mb-4">
+            <div class="min-w-0">
+                <h1 id="trackTitle" class="font-display font-bold text-lg sm:text-xl text-white truncate">
+                    TSELUY FUNK
+                </h1>
+                <p id="trackArtist" class="text-xs sm:text-sm text-gray-400 truncate">
+                    @yunmaho
+                </p>
+            </div>
+            <button id="likeBtn" type="button" aria-label="Favoritar música" class="w-10 h-10 shrink-0 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-400 hover:text-neon-pink transition active:scale-90">
+                <i id="likeIcon" class="fa-regular fa-heart text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Visualizador de Espectro (Canvas) -->
+        <div class="relative w-full h-16 rounded-xl bg-black/40 border border-white/10 overflow-hidden mb-4 px-2 pt-2">
+            <canvas id="visualizerCanvas" class="w-full h-full block"></canvas>
+            <div id="visualizerHint" class="absolute inset-0 flex items-center justify-center text-[11px] text-gray-400 pointer-events-none transition-opacity duration-300">
+                Cole o link do YouTube abaixo para tocar
+            </div>
+        </div>
+
+        <!-- Barra de Progresso -->
+        <div class="mb-4">
+            <input id="progressBar" type="range" min="0" max="100" value="0" step="0.1" class="neon-range w-full mb-1.5" aria-label="Progresso da música">
+            <div class="flex justify-between text-[11px] font-mono text-gray-400">
+                <span id="currentTime">0:00</span>
+                <span id="totalTime">0:00</span>
+            </div>
+        </div>
+
+        <!-- Controles Principais de Reprodução -->
+        <div class="flex items-center justify-between gap-2 mb-5 px-2">
+            <button id="loopBtn" type="button" aria-label="Repetir" class="relative w-10 h-10 rounded-full text-gray-400 hover:text-white flex items-center justify-center transition active:scale-90">
+                <i class="fa-solid fa-repeat text-base"></i>
+                <span id="loopDot" class="hidden absolute bottom-1.5 w-1 h-1 rounded-full bg-neon-cyan"></span>
+            </button>
+
+            <button id="prevBtn" type="button" aria-label="Reiniciar faixa" class="w-11 h-11 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white flex items-center justify-center transition active:scale-90">
+                <i class="fa-solid fa-backward-step text-lg"></i>
+            </button>
+
+            <button id="playPauseBtn" type="button" aria-label="Play / Pause" class="w-16 h-16 rounded-full bg-gradient-to-tr from-neon-purple via-neon-pink to-neon-cyan text-white flex items-center justify-center shadow-[0_0_25px_rgba(255,0,127,0.55)] hover:brightness-110 transition active:scale-95">
+                <i id="playIcon" class="fa-solid fa-play text-2xl ml-1"></i>
+            </button>
+
+            <button id="nextBtn" type="button" aria-label="Próxima / Reiniciar" class="w-11 h-11 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white flex items-center justify-center transition active:scale-90">
+                <i class="fa-solid fa-forward-step text-lg"></i>
+            </button>
+
+            <button id="muteBtn" type="button" aria-label="Silenciar" class="w-10 h-10 rounded-full text-gray-400 hover:text-white flex items-center justify-center transition active:scale-90">
+                <i id="volumeIcon" class="fa-solid fa-volume-high text-base"></i>
+            </button>
+        </div>
+
+        <!-- Controle de Volume -->
+        <div class="flex items-center gap-3 mb-5 px-2">
+            <i class="fa-solid fa-volume-low text-xs text-gray-400"></i>
+            <input id="volumeSlider" type="range" min="0" max="1" step="0.01" value="0.8" class="neon-range flex-1" aria-label="Volume">
+            <span id="volumePercent" class="text-[11px] font-mono text-gray-400 w-9 text-right">80%</span>
+        </div>
+
+        <!-- Área de Upload de Áudio Local (Drag & Drop ou Clique) -->
+        <div id="dropZone" class="border-2 border-dashed border-white/15 hover:border-neon-cyan/60 rounded-2xl p-3.5 text-center transition cursor-pointer bg-white/[0.02] mb-3">
+            <input type="file" id="audioFileInput" accept="audio/mp3,audio/wav,audio/mpeg,audio/ogg,audio/*" class="hidden">
+            <div class="flex items-center justify-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-neon-purple/20 border border-neon-purple/40 flex items-center justify-center text-neon-cyan shrink-0">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </div>
+                <div class="text-left">
+                    <p class="text-xs font-semibold text-white">Carregar arquivo MP3 / WAV</p>
+                    <p class="text-[10px] text-gray-400">Alternativa local (clique ou arraste aqui)</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Campo Expansível para Link ou ID do YouTube -->
+        <div class="mb-3">
+            <button id="toggleYtInputBtn" type="button" class="w-full flex items-center justify-between text-[11px] font-medium text-gray-300 hover:text-neon-cyan px-3 py-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 transition">
+                <span class="flex items-center gap-2">
+                    <i class="fa-brands fa-youtube text-red-500 text-sm"></i>
+                    <span>Trocar link / ID do YouTube</span>
+                </span>
+                <i id="ytChevron" class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200"></i>
+            </button>
+            <div id="ytInputPanel" class="hidden mt-2 flex gap-2">
+                <input type="text" id="ytUrlInput" placeholder="Cole o link ou ID do vídeo do YouTube..." class="flex-1 min-w-0 bg-black/50 border border-white/15 focus:border-neon-cyan rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 outline-none">
+                <button id="loadYtBtn" type="button" class="px-3.5 py-2 rounded-xl bg-neon-cyan/20 hover:bg-neon-cyan/30 border border-neon-cyan/40 text-neon-cyan text-xs font-semibold transition active:scale-95 shrink-0">
+                    Carregar
+                </button>
+            </div>
+        </div>
+
+        <!-- Rodapé: Buscar no YouTube + Voltar ao YouTube -->
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-white/10">
+            <a href="https://www.youtube.com/results?search_query=TSELUY+FUNK+yunmaho"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="inline-flex items-center gap-2 text-xs font-medium text-gray-300 hover:text-red-400 transition px-3 py-2 rounded-xl hover:bg-white/5">
+                <i class="fa-brands fa-youtube text-red-500 text-sm"></i>
+                <span>Buscar no YouTube</span>
+            </a>
+
+            <button id="switchToYtBtn" type="button" class="hidden text-[11px] font-medium text-neon-cyan hover:text-white transition px-3 py-2 rounded-xl bg-neon-cyan/10 hover:bg-neon-cyan/20 border border-neon-cyan/30">
+                Voltar ao YouTube
+            </button>
+        </div>
+
+        <!-- Toast de Notificação (substitui alert) -->
+        <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/90 border border-neon-cyan/50 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg whitespace-nowrap z-50">
+        </div>
+    </main>
+
+    <!-- Elemento HTML5 Audio (oculto) para arquivos locais -->
+    <audio id="htmlAudio" crossorigin="anonymous"></audio>
+
+    <!-- Camada oculta onde a YouTube IFrame Player API monta o player oficial -->
+    <div id="yt-hidden-layer">
+        <div id="ytPlayer"></div>
+    </div>
+
+    <!-- YouTube IFrame Player API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+        // --- REFERÊNCIAS DO DOM ---
+        const audioSourceLabel = document.getElementById('audioSourceLabel');
+        const statusDot = document.getElementById('statusDot');
+        const albumArt = document.getElementById('albumArt');
+        const discIcon = document.getElementById('discIcon');
+        const trackTitle = document.getElementById('trackTitle');
+        const trackArtist = document.getElementById('trackArtist');
+        const likeBtn = document.getElementById('likeBtn');
+        const likeIcon = document.getElementById('likeIcon');
+        const canvas = document.getElementById('visualizerCanvas');
+        const ctx = canvas.getContext('2d');
+        const visualizerHint = document.getElementById('visualizerHint');
+        const progressBar = document.getElementById('progressBar');
+        const currentTimeEl = document.getElementById('currentTime');
+        const totalTimeEl = document.getElementById('totalTime');
+        const loopBtn = document.getElementById('loopBtn');
+        const loopDot = document.getElementById('loopDot');
+        const prevBtn = document.getElementById('prevBtn');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const playIcon = document.getElementById('playIcon');
+        const nextBtn = document.getElementById('nextBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const volumeIcon = document.getElementById('volumeIcon');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volumePercent = document.getElementById('volumePercent');
+        const dropZone = document.getElementById('dropZone');
+        const audioFileInput = document.getElementById('audioFileInput');
+        const toggleYtInputBtn = document.getElementById('toggleYtInputBtn');
+        const ytInputPanel = document.getElementById('ytInputPanel');
+        const ytChevron = document.getElementById('ytChevron');
+        const ytUrlInput = document.getElementById('ytUrlInput');
+        const loadYtBtn = document.getElementById('loadYtBtn');
+        const switchToYtBtn = document.getElementById('switchToYtBtn');
+        const htmlAudio = document.getElementById('htmlAudio');
+        const toast = document.getElementById('toast');
+
+        // --- ESTADO DO PLAYER ---
+        let mode = 'youtube'; // 'youtube' | 'file'
+        let isPlaying = false;
+        let isLooping = false;
+        let isLiked = false;
+        let lastVolume = 0.8;
+        let toastTimer = null;
+
+        // Estado do YouTube Player
+        let ytPlayer = null;
+        let ytReady = false;
+        let ytProgressInterval = null;
+        let currentYtVideoId = '';
+
+        // Estado da Web Audio API (modo arquivo local)
+        let audioCtx = null;
+        let masterGain = null;
+        let analyser = null;
+        let fileSourceNode = null;
+        let animationFrameId = null;
+
+        // --- UTILITÁRIOS ---
+        function formatTime(seconds) {
+            if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2400);
+        }
+
+        function extractYouTubeId(input) {
+            if (!input) return null;
+            const trimmed = input.trim();
+            if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+            const regExp = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+            const match = trimmed.match(regExp);
+            return match ? match[1] : null;
+        }
+
+        // --- YOUTUBE IFRAME PLAYER API ---
+        window.onYouTubeIframeAPIReady = function () {
+            ytPlayer = new YT.Player('ytPlayer', {
+                height: '1',
+                width: '1',
+                videoId: currentYtVideoId || undefined,
+                playerVars: {
+                    autoplay: 0,
+                    controls: 0,
+                    disablekb: 1,
+                    fs: 0,
+                    modestbranding: 1,
+                    rel: 0,
+                    playsinline: 1
+                },
+                events: {
+                    onReady: onYtPlayerReady,
+                    onStateChange: onYtPlayerStateChange,
+                    onError: onYtPlayerError
+                }
+            });
+        };
+
+        function onYtPlayerReady() {
+            ytReady = true;
+            ytPlayer.setVolume(Math.round(parseFloat(volumeSlider.value) * 100));
+            if (!currentYtVideoId) {
+                visualizerHint.textContent = 'Cole o link do YouTube abaixo para tocar';
+            }
+        }
+
+        function onYtPlayerStateChange(event) {
+            if (mode !== 'youtube') return;
+
+            if (event.data === YT.PlayerState.PLAYING) {
+                isPlaying = true;
+                updatePlayingUI(true);
+                startYtProgressPolling();
+                startVisualizer();
+
+                const data = ytPlayer.getVideoData ? ytPlayer.getVideoData() : null;
+                if (data && data.title) {
+                    trackTitle.textContent = data.title;
+                }
+            } else if (event.data === YT.PlayerState.PAUSED) {
+                isPlaying = false;
+                updatePlayingUI(false);
+                stopYtProgressPolling();
+            } else if (event.data === YT.PlayerState.ENDED) {
+                stopYtProgressPolling();
+                if (isLooping) {
+                    ytPlayer.seekTo(0, true);
+                    ytPlayer.playVideo();
+                } else {
+                    isPlaying = false;
+                    updatePlayingUI(false);
+                }
+            }
+        }
+
+        function onYtPlayerError() {
+            showToast('Erro ao carregar o vídeo do YouTube. Verifique o link.');
+            isPlaying = false;
+            updatePlayingUI(false);
+        }
+
+        function startYtProgressPolling() {
+            stopYtProgressPolling();
+            ytProgressInterval = setInterval(() => {
+                if (mode === 'youtube' && ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === 'function') {
+                    const current = ytPlayer.getCurrentTime() || 0;
+                    const total = ytPlayer.getDuration() || 0;
+                    updateProgressUI(current, total);
+                }
+            }, 250);
+        }
+
+        function stopYtProgressPolling() {
+            clearInterval(ytProgressInterval);
+            ytProgressInterval = null;
+        }
+
+        // --- ATUALIZAÇÃO DA INTERFACE ---
+        function updatePlayingUI(playing) {
+            if (playing) {
+                playIcon.classList.remove('fa-play', 'ml-1');
+                playIcon.classList.add('fa-pause');
+                albumArt.classList.add('album-playing');
+                discIcon.classList.add('animate-spin-slow');
+                visualizerHint.classList.add('opacity-0');
+            } else {
+                playIcon.classList.remove('fa-pause');
+                playIcon.classList.add('fa-play', 'ml-1');
+                albumArt.classList.remove('album-playing');
+                discIcon.classList.remove('animate-spin-slow');
+                visualizerHint.classList.remove('opacity-0');
+            }
+        }
+
+        function updateProgressUI(current, total) {
+            currentTimeEl.textContent = formatTime(current);
+            totalTimeEl.textContent = formatTime(total);
+            if (total > 0) {
+                progressBar.value = (current / total) * 100;
+            } else {
+                progressBar.value = 0;
+            }
+        }
+
+        // --- WEB AUDIO API (ARQUIVO LOCAL) ---
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+
+                masterGain = audioCtx.createGain();
+                masterGain.gain.value = parseFloat(volumeSlider.value);
+
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 128;
+                analyser.smoothingTimeConstant = 0.8;
+
+                masterGain.connect(analyser);
+                analyser.connect(audioCtx.destination);
+            }
+
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // --- CONTROLES DE REPRODUÇÃO ---
+        function playAudio() {
+            if (mode === 'youtube') {
+                if (!ytReady || !ytPlayer) {
+                    showToast('Aguardando YouTube API carregar...');
+                    return;
+                }
+                if (!currentYtVideoId) {
+                    ytInputPanel.classList.remove('hidden');
+                    ytChevron.classList.add('rotate-180');
+                    ytUrlInput.focus();
+                    showToast('Cole o link ou ID do YouTube primeiro');
+                    return;
+                }
+                ytPlayer.playVideo();
+                isPlaying = true;
+                updatePlayingUI(true);
+                startYtProgressPolling();
+                startVisualizer();
+            } else {
+                initAudioContext();
+                htmlAudio.play().catch(() => {
+                    showToast('Clique novamente para iniciar o áudio');
+                });
+                isPlaying = true;
+                updatePlayingUI(true);
+                startVisualizer();
+            }
+        }
+
+        function pauseAudio() {
+            isPlaying = false;
+            updatePlayingUI(false);
+
+            if (mode === 'youtube') {
+                if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+                    ytPlayer.pauseVideo();
+                }
+                stopYtProgressPolling();
+            } else {
+                htmlAudio.pause();
+            }
+        }
+
+        function togglePlayPause() {
+            if (isPlaying) {
+                pauseAudio();
+            } else {
+                playAudio();
+            }
+        }
+
+        // --- VISUALIZADOR DE ESPECTRO (CANVAS) ---
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = Math.max(1, rect.width * window.devicePixelRatio);
+            canvas.height = Math.max(1, rect.height * window.devicePixelRatio);
+            ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+        }
+
+        function startVisualizer() {
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+            function draw() {
+                animationFrameId = requestAnimationFrame(draw);
+                const w = canvas.width / window.devicePixelRatio;
+                const h = canvas.height / window.devicePixelRatio;
+
+                ctx.clearRect(0, 0, w, h);
+
+                const barCount = 34;
+                const gap = 3;
+                const barWidth = Math.max(2, (w - gap * (barCount - 1)) / barCount);
+
+                let dataArray = null;
+                if (mode === 'file' && analyser) {
+                    dataArray = new Uint8Array(analyser.frequencyBinCount);
+                    analyser.getByteFrequencyData(dataArray);
+                }
+
+                const now = performance.now() / 1000;
+
+                for (let i = 0; i < barCount; i++) {
+                    let percent = 0.08;
+
+                    if (mode === 'file' && dataArray && isPlaying) {
+                        percent = Math.max(0.08, dataArray[i] / 255);
+                    } else if (mode === 'youtube' && isPlaying) {
+                        const beat = Math.pow(Math.abs(Math.sin(now * 2.16 * Math.PI)), 2);
+                        const wave = Math.sin(now * 6 + i * 0.45) * 0.5 + 0.5;
+                        const bassWeight = i < 10 ? 1.1 : (i < 22 ? 0.85 : 0.6);
+                        percent = Math.min(1, (0.18 + beat * 0.45 + wave * 0.35) * bassWeight);
+                    }
+
+                    const barHeight = Math.max(3, percent * (h - 6));
+                    const x = i * (barWidth + gap);
+                    const y = h - barHeight;
+
+                    const grad = ctx.createLinearGradient(0, y, 0, h);
+                    grad.addColorStop(0, '#00f3ff');
+                    grad.addColorStop(0.5, '#ff007f');
+                    grad.addColorStop(1, '#9d00ff');
+
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    if (ctx.roundRect) {
+                        ctx.roundRect(x, y, barWidth, barHeight, [4, 4, 0, 0]);
+                    } else {
+                        ctx.rect(x, y, barWidth, barHeight);
+                    }
+                    ctx.fill();
+                }
+            }
+
+            draw();
+        }
+
+        // --- CARREGAMENTO DE VÍDEO DO YOUTUBE ---
+        function loadYouTubeVideo(rawInput) {
+            const videoId = extractYouTubeId(rawInput);
+            if (!videoId) {
+                showToast('Link ou ID do YouTube inválido');
+                return;
+            }
+
+            pauseAudio();
+            currentYtVideoId = videoId;
+            mode = 'youtube';
+            htmlAudio.pause();
+
+            audioSourceLabel.textContent = 'YouTube API (Oculto)';
+            statusDot.classList.remove('bg-neon-pink', 'shadow-[0_0_8px_#ff007f]');
+            statusDot.classList.add('bg-red-500', 'shadow-[0_0_8px_#ef4444]');
+            switchToYtBtn.classList.add('hidden');
+            visualizerHint.textContent = 'Pressione Play para iniciar';
+
+            if (ytReady && ytPlayer) {
+                ytPlayer.loadVideoById(videoId);
+                isPlaying = true;
+                updatePlayingUI(true);
+                startYtProgressPolling();
+                startVisualizer();
+                showToast('Vídeo carregado! Tocando via YouTube...');
+            } else {
+                showToast('Aguardando YouTube API carregar...');
+            }
+        }
+
+        // --- CARREGAMENTO DE ARQUIVO LOCAL (MP3 / WAV) ---
+        function loadAudioFile(file) {
+            if (!file || !file.type.startsWith('audio/')) {
+                showToast('Selecione um arquivo de áudio válido (MP3, WAV, OGG)');
+                return;
+            }
+
+            pauseAudio();
+            stopYtProgressPolling();
+            if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+                ytPlayer.pauseVideo();
+            }
+            initAudioContext();
+
+            const fileURL = URL.createObjectURL(file);
+            htmlAudio.src = fileURL;
+            htmlAudio.load();
+
+            if (!fileSourceNode) {
+                fileSourceNode = audioCtx.createMediaElementSource(htmlAudio);
+                fileSourceNode.connect(masterGain);
+            }
+
+            mode = 'file';
+            audioSourceLabel.textContent = 'Áudio Local Carregado';
+            statusDot.classList.remove('bg-red-500', 'shadow-[0_0_8px_#ef4444]');
+            statusDot.classList.add('bg-neon-pink', 'shadow-[0_0_8px_#ff007f]');
+            switchToYtBtn.classList.remove('hidden');
+
+            const cleanName = file.name.replace(/\.[^/.]+$/, '');
+            trackTitle.textContent = cleanName.toUpperCase();
+            trackArtist.textContent = 'Arquivo Local • @yunmaho';
+
+            showToast('Arquivo carregado! Tocando...');
+            playAudio();
+        }
+
+        function switchBackToYouTube() {
+            pauseAudio();
+            mode = 'youtube';
+            htmlAudio.pause();
+
+            audioSourceLabel.textContent = 'YouTube API (Oculto)';
+            statusDot.classList.remove('bg-neon-pink', 'shadow-[0_0_8px_#ff007f]');
+            statusDot.classList.add('bg-red-500', 'shadow-[0_0_8px_#ef4444]');
+            switchToYtBtn.classList.add('hidden');
+
+            trackTitle.textContent = 'TSELUY FUNK';
+            trackArtist.textContent = '@yunmaho';
+            if (ytReady && ytPlayer && currentYtVideoId) {
+                updateProgressUI(ytPlayer.getCurrentTime() || 0, ytPlayer.getDuration() || 0);
+            } else {
+                updateProgressUI(0, 0);
+            }
+            showToast('Modo YouTube API ativado');
+        }
+
+        // --- EVENT LISTENERS ---
+        playPauseBtn.addEventListener('click', togglePlayPause);
+
+        prevBtn.addEventListener('click', () => {
+            if (mode === 'youtube' && ytReady && ytPlayer) {
+                ytPlayer.seekTo(0, true);
+                updateProgressUI(0, ytPlayer.getDuration() || 0);
+            } else {
+                htmlAudio.currentTime = 0;
+            }
+            showToast('Reiniciado do início');
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (mode === 'youtube' && ytReady && ytPlayer) {
+                ytPlayer.seekTo(0, true);
+                updateProgressUI(0, ytPlayer.getDuration() || 0);
+            } else {
+                htmlAudio.currentTime = 0;
+            }
+            showToast('Reiniciado');
+        });
+
+        loopBtn.addEventListener('click', () => {
+            isLooping = !isLooping;
+            htmlAudio.loop = isLooping;
+            loopBtn.classList.toggle('text-neon-cyan', isLooping);
+            loopBtn.classList.toggle('text-gray-400', !isLooping);
+            loopDot.classList.toggle('hidden', !isLooping);
+            showToast(isLooping ? 'Repetição ativada' : 'Repetição desativada');
+        });
+
+        likeBtn.addEventListener('click', () => {
+            isLiked = !isLiked;
+            likeIcon.className = isLiked
+                ? 'fa-solid fa-heart text-lg text-neon-pink drop-shadow-[0_0_8px_rgba(255,0,127,0.8)]'
+                : 'fa-regular fa-heart text-lg';
+            showToast(isLiked ? 'Adicionado aos favoritos' : 'Removido dos favoritos');
+        });
+
+        volumeSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            if (masterGain) masterGain.gain.value = val;
+            if (ytReady && ytPlayer && typeof ytPlayer.setVolume === 'function') {
+                ytPlayer.setVolume(Math.round(val * 100));
+            }
+            htmlAudio.volume = 1;
+            volumePercent.textContent = `${Math.round(val * 100)}%`;
+
+            if (val === 0) {
+                volumeIcon.className = 'fa-solid fa-volume-xmark text-base text-neon-pink';
+            } else if (val < 0.5) {
+                volumeIcon.className = 'fa-solid fa-volume-low text-base';
+            } else {
+                volumeIcon.className = 'fa-solid fa-volume-high text-base';
+            }
+            if (val > 0) lastVolume = val;
+        });
+
+        muteBtn.addEventListener('click', () => {
+            const currentVol = parseFloat(volumeSlider.value);
+            if (currentVol > 0) {
+                lastVolume = currentVol;
+                volumeSlider.value = 0;
+            } else {
+                volumeSlider.value = lastVolume || 0.8;
+            }
+            volumeSlider.dispatchEvent(new Event('input'));
+        });
+
+        progressBar.addEventListener('input', (e) => {
+            const pct = parseFloat(e.target.value) / 100;
+            if (mode === 'youtube' && ytReady && ytPlayer) {
+                const dur = ytPlayer.getDuration() || 0;
+                if (dur > 0) {
+                    const target = pct * dur;
+                    ytPlayer.seekTo(target, true);
+                    updateProgressUI(target, dur);
+                }
+            } else if (htmlAudio.duration) {
+                htmlAudio.currentTime = pct * htmlAudio.duration;
+            }
+        });
+
+        // Painel expansível do YouTube
+        toggleYtInputBtn.addEventListener('click', () => {
+            ytInputPanel.classList.toggle('hidden');
+            ytChevron.classList.toggle('rotate-180');
+        });
+
+        loadYtBtn.addEventListener('click', () => {
+            loadYouTubeVideo(ytUrlInput.value);
+        });
+
+        ytUrlInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                loadYouTubeVideo(ytUrlInput.value);
+            }
+        });
+
+        // Upload de arquivo local (clique + drag & drop)
+        dropZone.addEventListener('click', () => audioFileInput.click());
+        audioFileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                loadAudioFile(e.target.files[0]);
+            }
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-neon-cyan', 'bg-neon-cyan/10');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-neon-cyan', 'bg-neon-cyan/10');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-neon-cyan', 'bg-neon-cyan/10');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                loadAudioFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Eventos do <audio> local
+        htmlAudio.addEventListener('timeupdate', () => {
+            if (mode === 'file') {
+                updateProgressUI(htmlAudio.currentTime, htmlAudio.duration || 0);
+            }
+        });
+
+        htmlAudio.addEventListener('ended', () => {
+            if (mode === 'file' && !isLooping) {
+                isPlaying = false;
+                updatePlayingUI(false);
+            }
+        });
+
+        switchToYtBtn.addEventListener('click', switchBackToYouTube);
+
+        // Atalho: Espaço para Play/Pause
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+                e.preventDefault();
+                togglePlayPause();
+            }
+        });
+
+        // Inicialização
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            startVisualizer();
+            updateProgressUI(0, 0);
+        });
+    </script>
+</body>
+</html>
