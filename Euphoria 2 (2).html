@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Euphoria 2</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #ffffff;
+            color: #111827;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Smooth transitions */
+        .fade-in {
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom scrollbar for clean look */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f9fafb;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-white text-gray-900 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- LOGIN / WELCOME SCREEN -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-6 bg-white">
+        <div class="w-full max-w-sm fade-in">
+            <div class="text-center mb-10">
+                <h1 class="text-3xl font-semibold tracking-tight text-gray-900">Euphoria 2</h1>
+                <p class="text-sm text-gray-500 mt-2">Digite seu nome para entrar</p>
+            </div>
+            
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="user-name-input" class="sr-only">Seu nome</label>
+                    <input 
+                        type="text" 
+                        id="user-name-input" 
+                        placeholder="Escreva seu nome" 
+                        required
+                        autocomplete="off"
+                        class="w-full px-4 py-3.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-gray-900 focus:bg-white transition-colors"
+                    >
+                </div>
+                <button 
+                    type="submit" 
+                    class="w-full py-3.5 px-4 bg-gray-900 hover:bg-black text-white text-sm font-medium rounded-xl transition-colors cursor-pointer"
+                >
+                    Entrar
+                </button>
+            </form>
+            <p class="text-xs text-center text-gray-400 mt-8">
+                Acesso para clientes e equipe Euphoria 2
+            </p>
+        </div>
+    </div>
+
+    <!-- MAIN APP SCREEN -->
+    <div id="app-screen" class="hidden flex-col min-h-screen bg-white">
+        
+        <!-- Header -->
+        <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-100">
+            <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                    <h1 class="text-xl font-semibold tracking-tight text-gray-900 truncate">Euphoria 2</h1>
+                    <span id="role-badge" class="hidden text-[11px] font-medium px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full shrink-0">
+                        Funcionário
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <!-- Notifications Button -->
+                    <button 
+                        id="notifications-btn" 
+                        type="button"
+                        class="relative inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-xl transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        <span>Notificações</span>
+                        <span id="orders-count-badge" class="hidden inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-semibold bg-gray-900 text-white rounded-full">0</span>
+                    </button>
+
+                    <!-- Switch User / Logout -->
+                    <button 
+                        id="logout-btn" 
+                        type="button"
+                        title="Trocar nome"
+                        class="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-50 rounded-xl transition-colors cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Welcome Banner -->
+        <div class="max-w-3xl w-full mx-auto px-4 sm:px-6 pt-6 pb-2 flex items-center justify-between gap-4">
+            <div>
+                <h2 id="welcome-text" class="text-lg font-medium text-gray-900">Bem-vindo</h2>
+                <p class="text-xs text-gray-500 mt-0.5">Os pedidos são pagos na Euphoria quando o pedido chegar.</p>
+            </div>
+            
+            <!-- Employee Only: Add Product Button -->
+            <button 
+                id="open-add-product-btn" 
+                type="button"
+                class="hidden shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 bg-gray-900 hover:bg-black text-white text-sm font-medium rounded-xl transition-colors cursor-pointer"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span>Adicionar produto</span>
+            </button>
+        </div>
+
+        <!-- Main Content: Product Grid -->
+        <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6">
+            <div id="loading-state" class="py-16 text-center text-sm text-gray-400">
+                Carregando produtos...
+            </div>
+
+            <div id="empty-products-state" class="hidden py-20 text-center border border-dashed border-gray-200 rounded-2xl bg-gray-50/50">
+                <p class="text-sm font-medium text-gray-600">Nenhum produto disponível ainda.</p>
+                <p id="empty-products-sub" class="text-xs text-gray-400 mt-1">Os funcionários podem adicionar novos produtos em breve.</p>
+            </div>
+
+            <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5"></div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="py-6 border-t border-gray-100 text-center">
+            <p class="text-xs text-gray-400">Euphoria 2 &bull; Sincronizado em tempo real</p>
+        </footer>
+    </div>
+
+    <!-- MODAL: ADD PRODUCT (EMPLOYEES ONLY) -->
+    <div id="add-product-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/30 backdrop-blur-[2px]">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-gray-100 overflow-hidden fade-in">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                <h3 class="text-base font-semibold text-gray-900">Novo produto</h3>
+                <button id="close-add-product-btn" type="button" class="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="add-product-form" class="p-6 space-y-4">
+                <!-- Photo Upload from Gallery -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1.5">Foto do produto (galeria)</label>
+                    <input type="file" id="product-photo-input" accept="image/*" class="sr-only">
+                    <button type="button" id="photo-upload-trigger" class="flex flex-col items-center justify-center w-full h-40 border border-dashed border-gray-300 rounded-xl bg-gray-50 hover:bg-gray-100/70 transition-colors cursor-pointer overflow-hidden relative focus:outline-none focus:border-gray-900">
+                        <div id="photo-placeholder" class="text-center p-4 pointer-events-none">
+                            <svg class="w-6 h-6 mx-auto text-gray-400 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                            <span class="text-xs text-gray-500">Toque para escolher uma foto</span>
+                        </div>
+                        <img id="photo-preview" src="" alt="Prévia" class="hidden w-full h-full object-cover pointer-events-none">
+                    </button>
+                </div>
+
+                <!-- Name -->
+                <div>
+                    <label for="product-name-input" class="block text-xs font-medium text-gray-700 mb-1.5">Nome do produto</label>
+                    <input 
+                        type="text" 
+                        id="product-name-input" 
+                        required 
+                        placeholder="Ex: Pulseira branca, Perfume..."
+                        class="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-gray-900 focus:bg-white transition-colors"
+                    >
+                </div>
+
+                <!-- Price -->
+                <div>
+                    <label for="product-price-input" class="block text-xs font-medium text-gray-700 mb-1.5">Preço</label>
+                    <input 
+                        type="text" 
+                        id="product-price-input" 
+                        required 
+                        placeholder="Ex: R$ 25,00"
+                        class="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-gray-900 focus:bg-white transition-colors"
+                    >
+                </div>
+
+                <!-- Optional Description -->
+                <div>
+                    <label for="product-desc-input" class="block text-xs font-medium text-gray-700 mb-1.5">Descrição <span class="text-gray-400 font-normal">(opcional)</span></label>
+                    <textarea 
+                        id="product-desc-input" 
+                        rows="2" 
+                        placeholder="Detalhes do produto..."
+                        class="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-gray-900 focus:bg-white transition-colors resize-none"
+                    ></textarea>
+                </div>
+
+                <div class="pt-2 flex gap-2">
+                    <button type="button" id="cancel-add-product-btn" class="flex-1 py-2.5 px-4 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="save-product-btn" class="flex-1 py-2.5 px-4 text-sm font-medium text-white bg-gray-900 hover:bg-black rounded-xl transition-colors cursor-pointer">
+                        Salvar produto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: NOTIFICATIONS / ORDERS -->
+    <div id="notifications-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/30 backdrop-blur-[2px]">
+        <div class="bg-white w-full max-w-md max-h-[85vh] flex flex-col rounded-2xl shadow-xl border border-gray-100 overflow-hidden fade-in">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
+                <div>
+                    <h3 id="notifications-title" class="text-base font-semibold text-gray-900">Notificações</h3>
+                    <p id="notifications-subtitle" class="text-xs text-gray-400">Status do seu pedido</p>
+                </div>
+                <button id="close-notifications-btn" type="button" class="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div id="orders-list" class="p-4 overflow-y-auto flex-1 space-y-3 bg-gray-50/40">
+                <div class="py-12 text-center text-sm text-gray-400">
+                    Nenhum pedido realizado ainda.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE & APP LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Environment Config (with safe fallback for Google Sites / external platforms)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'euphoria-2-default';
+        let firebaseConfig = null;
+        /*
+         * PARA FUNCIONAR NO GOOGLE SITES COM SINCRONIZAÇÃO EM TEMPO REAL:
+         * 1. Acesse console.firebase.google.com e crie um projeto gratuito.
+         * 2. Ative o "Authentication" (login Anônimo) e o "Firestore Database".
+         * 3. Nas configurações do projeto, copie o objeto firebaseConfig e cole aqui:
+         *
+         * firebaseConfig = {
+         *   apiKey: "SUA_API_KEY",
+         *   authDomain: "SEU_PROJETO.firebaseapp.com",
+         *   projectId: "SEU_PROJETO",
+         *   storageBucket: "SEU_PROJETO.appspot.com",
+         *   messagingSenderId: "SEU_SENDER_ID",
+         *   appId: "SEU_APP_ID"
+         * };
+         */
+        try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                firebaseConfig = JSON.parse(__firebase_config);
+            }
+        } catch (e) {
+            console.warn('Configuração de nuvem externa não encontrada.', e);
+        }
+
+        const useCloud = Boolean(firebaseConfig);
+        const app = useCloud ? initializeApp(firebaseConfig) : null;
+        const db = useCloud ? getFirestore(app) : null;
+        const auth = useCloud ? getAuth(app) : null;
+
+        // App State
+        let currentUser = null;
+        let currentUserName = '';
+        let isEmployee = false;
+        let products = [];
+        let orders = [];
+        let compressedPhotoData = '';
+        let unsubProducts = null;
+        let unsubOrders = null;
+
+        // DOM Elements
+        const loginScreen = document.getElementById('login-screen');
+        const appScreen = document.getElementById('app-screen');
+        const loginForm = document.getElementById('login-form');
+        const userNameInput = document.getElementById('user-name-input');
+        const welcomeText = document.getElementById('welcome-text');
+        const roleBadge = document.getElementById('role-badge');
+        const openAddProductBtn = document.getElementById('open-add-product-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        const productsGrid = document.getElementById('products-grid');
+        const loadingState = document.getElementById('loading-state');
+        const emptyProductsState = document.getElementById('empty-products-state');
+        const emptyProductsSub = document.getElementById('empty-products-sub');
+
+        const addProductModal = document.getElementById('add-product-modal');
+        const closeAddProductBtn = document.getElementById('close-add-product-btn');
+        const cancelAddProductBtn = document.getElementById('cancel-add-product-btn');
+        const addProductForm = document.getElementById('add-product-form');
+        const productPhotoInput = document.getElementById('product-photo-input');
+        const photoUploadTrigger = document.getElementById('photo-upload-trigger');
+        const photoPlaceholder = document.getElementById('photo-placeholder');
+        const photoPreview = document.getElementById('photo-preview');
+        const productNameInput = document.getElementById('product-name-input');
+        const productPriceInput = document.getElementById('product-price-input');
+        const productDescInput = document.getElementById('product-desc-input');
+        const saveProductBtn = document.getElementById('save-product-btn');
+
+        const notificationsBtn = document.getElementById('notifications-btn');
+        const notificationsModal = document.getElementById('notifications-modal');
+        const closeNotificationsBtn = document.getElementById('close-notifications-btn');
+        const ordersList = document.getElementById('orders-list');
+        const ordersCountBadge = document.getElementById('orders-count-badge');
+
+        const toastContainer = document.getElementById('toast-container');
+
+        // Helper: Show non-intrusive toast message (No alert())
+        function showToast(message, type = 'normal') {
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-gray-900 text-white border-gray-800';
+            toast.className = `px-4 py-3 text-xs font-medium rounded-xl border shadow-lg fade-in pointer-events-auto ${bgClass}`;
+            toast.textContent = message;
+            toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Helper: Normalize text to check employee role (more flexible matching)
+        function checkIsEmployee(name) {
+            const normalized = name
+                .trim()
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]/g, '');
+            return ['funcionario1', 'funcionario2', 'funcionario3'].includes(normalized);
+        }
+
+        // Helper: Compress image from gallery to fit nicely in Firestore document
+        function compressImage(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Erro ao ler imagem'));
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('Imagem inválida'));
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const maxDim = 600;
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > height) {
+                            if (width > maxDim) {
+                                height = Math.round((height * maxDim) / width);
+                                width = maxDim;
+                            }
+                        } else {
+                            if (height > maxDim) {
+                                width = Math.round((width * maxDim) / height);
+                                height = maxDim;
+                            }
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        // JPEG at 72% quality keeps payload very small for real-time Wi-Fi sync
+                        resolve(canvas.toDataURL('image/jpeg', 0.72));
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Helper: Format timestamp nicely
+        function formatTime(isoString) {
+            if (!isoString) return '';
+            const date = new Date(isoString);
+            return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Authenticate first (RULE 3)
+        async function ensureAuth() {
+            if (!useCloud) {
+                currentUser = { uid: 'external-user' };
+                return currentUser;
+            }
+            if (currentUser) return currentUser;
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+            } catch (err) {
+                console.error('Auth error:', err);
+                showToast('Erro de conexão. Tente novamente.', 'error');
+            }
+            return currentUser;
+        }
+
+        // Subscribe to real-time Products & Orders (RULE 1 & RULE 2)
+        function saveLocalData() {
+            try {
+                localStorage.setItem('euphoria2_products', JSON.stringify(products));
+                localStorage.setItem('euphoria2_orders', JSON.stringify(orders));
+            } catch (e) {
+                console.warn('Não foi possível salvar no navegador (talvez a foto seja muito grande).', e);
+            }
+        }
+
+        function loadLocalData() {
+            try {
+                const savedProducts = localStorage.getItem('euphoria2_products');
+                const savedOrders = localStorage.getItem('euphoria2_orders');
+                if (savedProducts) products = JSON.parse(savedProducts);
+                if (savedOrders) orders = JSON.parse(savedOrders);
+            } catch (e) {
+                console.warn('Erro ao carregar dados locais.', e);
+            }
+        }
+
+        function startRealtimeSync() {
+            if (!useCloud) {
+                loadLocalData();
+                loadingState.classList.add('hidden');
+                renderProducts();
+                renderOrders();
+                return;
+            }
+            if (!currentUser) return;
+
+            const productsRef = collection(db, 'artifacts', appId, 'public', 'data', 'products');
+            const ordersRef = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+
+            if (unsubProducts) unsubProducts();
+            unsubProducts = onSnapshot(productsRef, (snapshot) => {
+                products = [];
+                snapshot.forEach((d) => {
+                    products.push({ id: d.id, ...d.data() });
+                });
+                // Sort newest first in JS memory
+                products.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+                loadingState.classList.add('hidden');
+                renderProducts();
+            }, (error) => {
+                console.error('Products sync error:', error);
+                loadingState.classList.add('hidden');
+                showToast('Erro ao carregar produtos.', 'error');
+            });
+
+            if (unsubOrders) unsubOrders();
+            unsubOrders = onSnapshot(ordersRef, (snapshot) => {
+                orders = [];
+                snapshot.forEach((d) => {
+                    orders.push({ id: d.id, ...d.data() });
+                });
+                // Sort newest first in JS memory
+                orders.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+                renderOrders();
+            }, (error) => {
+                console.error('Orders sync error:', error);
+                showToast('Erro ao carregar pedidos.', 'error');
+            });
+        }
+
+        // Render Product Cards
+        function renderProducts() {
+            productsGrid.innerHTML = '';
+
+            if (products.length === 0) {
+                emptyProductsState.classList.remove('hidden');
+                emptyProductsSub.textContent = isEmployee
+                    ? 'Toque em "Adicionar produto" para começar.'
+                    : 'Aguarde um funcionário adicionar novos produtos.';
+                return;
+            }
+
+            emptyProductsState.classList.add('hidden');
+
+            products.forEach((product) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white border border-gray-200 rounded-2xl overflow-hidden flex flex-col fade-in hover:border-gray-300 transition-colors';
+
+                const imgSrc = product.photo || 'https://placehold.co/600x400/f3f4f6/9ca3af?text=Sem+foto';
+                const descHtml = product.description
+                    ? `<p class="text-xs text-gray-500 mt-1 line-clamp-2">${escapeHtml(product.description)}</p>`
+                    : '';
+                const priceHtml = product.price
+                    ? `<p class="text-sm font-semibold text-gray-900 mt-1">${escapeHtml(product.price)}</p>`
+                    : '';
+
+                const deleteBtnHtml = isEmployee
+                    ? `<button data-delete-id="${product.id}" class="text-xs text-gray-400 hover:text-red-600 transition-colors px-2 py-1 cursor-pointer">Remover</button>`
+                    : '';
+
+                card.innerHTML = `
+                    <div class="w-full h-48 bg-gray-100 overflow-hidden">
+                        <img src="${imgSrc}" alt="${escapeHtml(product.name)}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/600x400/f3f4f6/9ca3af?text=Euphoria+2'">
+                    </div>
+                    <div class="p-4 flex-1 flex flex-col">
+                        <div class="flex-1">
+                            <h3 class="text-sm font-semibold text-gray-900">${escapeHtml(product.name)}</h3>
+                            ${priceHtml}
+                            ${descHtml}
+                            <p class="text-[11px] text-gray-400 mt-2">Paga na Euphoria quando o pedido chegar</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                            <button data-order-id="${product.id}" class="flex-1 py-2.5 px-3 bg-gray-900 hover:bg-black text-white text-xs font-medium rounded-xl transition-colors cursor-pointer">
+                                Pedir
+                            </button>
+                            ${deleteBtnHtml}
+                        </div>
+                    </div>
+                `;
+
+                // Order button click
+                const orderBtn = card.querySelector(`[data-order-id="${product.id}"]`);
+                orderBtn.addEventListener('click', () => handlePlaceOrder(product, orderBtn));
+
+                // Employee delete product click
+                if (isEmployee) {
+                    const delBtn = card.querySelector(`[data-delete-id="${product.id}"]`);
+                    delBtn.addEventListener('click', () => handleDeleteProduct(product.id));
+                }
+
+                productsGrid.appendChild(card);
+            });
+        }
+
+        // Render Orders inside Notifications Modal
+        function renderOrders() {
+            const notificationsTitle = document.getElementById('notifications-title');
+            const notificationsSubtitle = document.getElementById('notifications-subtitle');
+
+            if (isEmployee) {
+                notificationsTitle.textContent = 'Pedidos';
+                notificationsSubtitle.textContent = 'Todos os pedidos recebidos';
+            } else {
+                notificationsTitle.textContent = 'Notificações';
+                notificationsSubtitle.textContent = 'Status do seu pedido';
+            }
+
+            // Customers see only their own orders; employees see all orders
+            const visibleOrders = isEmployee
+                ? orders
+                : orders.filter(o => (o.customerName || '').trim().toLowerCase() === currentUserName.trim().toLowerCase());
+
+            const count = visibleOrders.length;
+            if (count > 0) {
+                ordersCountBadge.textContent = count > 99 ? '99+' : count;
+                ordersCountBadge.classList.remove('hidden');
+            } else {
+                ordersCountBadge.classList.add('hidden');
+            }
+
+            if (count === 0) {
+                ordersList.innerHTML = `
+                    <div class="py-12 text-center text-sm text-gray-400">
+                        ${isEmployee ? 'Nenhum pedido realizado ainda.' : 'Você ainda não fez nenhum pedido.'}
+                    </div>
+                `;
+                return;
+            }
+
+            ordersList.innerHTML = '';
+            visibleOrders.forEach((order) => {
+                const item = document.createElement('div');
+                item.className = 'bg-white border border-gray-200 rounded-xl p-4 space-y-2.5';
+
+                let statusText = 'Pedido recebido';
+                let statusBadgeClass = 'bg-gray-100 text-gray-700';
+
+                if (order.status === 'a_caminho') {
+                    statusText = 'Está a caminho';
+                    statusBadgeClass = 'bg-gray-800 text-white';
+                } else if (order.status === 'concluido') {
+                    statusText = 'Pedido entregue';
+                    statusBadgeClass = 'bg-gray-900 text-white';
+                }
+
+                let employeeActions = '';
+                if (isEmployee) {
+                    const onTheWayBtn = order.status === 'pendente'
+                        ? `<button data-status-id="${order.id}" data-new-status="a_caminho" class="text-[11px] font-medium px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg transition-colors cursor-pointer">Está a caminho</button>`
+                        : '';
+                    const deliveredBtn = order.status !== 'concluido'
+                        ? `<button data-status-id="${order.id}" data-new-status="concluido" class="text-[11px] font-medium px-3 py-1.5 bg-gray-900 hover:bg-black text-white rounded-lg transition-colors cursor-pointer">Entregue</button>`
+                        : '';
+
+                    if (onTheWayBtn || deliveredBtn) {
+                        employeeActions = `<div class="pt-2 border-t border-gray-100 flex items-center gap-2 flex-wrap">${onTheWayBtn}${deliveredBtn}</div>`;
+                    }
+                }
+
+                item.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-gray-900 truncate">${escapeHtml(order.productName)}</p>
+                            <p class="text-xs text-gray-500 mt-0.5">${isEmployee ? `Cliente: <span class="font-medium text-gray-700">${escapeHtml(order.customerName)}</span>` : 'Status do seu pedido'}</p>
+                        </div>
+                        <span class="text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${statusBadgeClass}">${statusText}</span>
+                    </div>
+                    <p class="text-[11px] text-gray-400">Paga na Euphoria quando chegar &bull; ${formatTime(order.createdAt)}</p>
+                    ${employeeActions}
+                `;
+
+                if (isEmployee) {
+                    item.querySelectorAll('[data-status-id]').forEach((btn) => {
+                        btn.addEventListener('click', () => handleUpdateOrderStatus(btn.dataset.statusId, btn.dataset.newStatus));
+                    });
+                }
+
+                ordersList.appendChild(item);
+            });
+        }
+
+        // Place an Order
+        async function handlePlaceOrder(product, btn) {
+            if (!currentUser) return;
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Enviando...';
+
+            if (!useCloud) {
+                orders.unshift({
+                    id: 'ord-' + Date.now(),
+                    productId: product.id,
+                    productName: product.name,
+                    productPrice: product.price || '',
+                    customerName: currentUserName,
+                    status: 'pendente',
+                    createdAt: new Date().toISOString()
+                });
+                saveLocalData();
+                renderOrders();
+                showToast(`Pedido enviado: ${product.name}. Paga na Euphoria quando chegar!`);
+                btn.disabled = false;
+                btn.textContent = originalText;
+                return;
+            }
+
+            try {
+                const ordersRef = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+                await addDoc(ordersRef, {
+                    productId: product.id,
+                    productName: product.name,
+                    productPrice: product.price || '',
+                    customerName: currentUserName,
+                    status: 'pendente',
+                    createdAt: new Date().toISOString()
+                });
+                showToast(`Pedido enviado: ${product.name}. Paga na Euphoria quando chegar!`);
+            } catch (err) {
+                console.error('Order error:', err);
+                showToast('Não foi possível enviar o pedido.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
+        }
+
+        // Delete Product (Employee Only)
+        async function handleDeleteProduct(productId) {
+            if (!currentUser || !isEmployee) return;
+            if (!useCloud) {
+                products = products.filter(p => p.id !== productId);
+                saveLocalData();
+                renderProducts();
+                showToast('Produto removido.');
+                return;
+            }
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', productId));
+                showToast('Produto removido.');
+            } catch (err) {
+                console.error('Delete error:', err);
+                showToast('Erro ao remover produto.', 'error');
+            }
+        }
+        // Update Order Status (Employee Only)
+        async function handleUpdateOrderStatus(orderId, newStatus) {
+            if (!currentUser || !isEmployee) return;
+            if (!useCloud) {
+                const target = orders.find(o => o.id === orderId);
+                if (target) target.status = newStatus;
+                saveLocalData();
+                renderOrders();
+                const msg = newStatus === 'a_caminho' ? 'Status atualizado: Está a caminho.' : 'Pedido marcado como entregue.';
+                showToast(msg);
+                return;
+            }
+            try {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'orders', orderId), {
+                    status: newStatus
+                });
+                const msg = newStatus === 'a_caminho' ? 'Status atualizado: Está a caminho.' : 'Pedido marcado como entregue.';
+                showToast(msg);
+            } catch (err) {
+                console.error('Update order error:', err);
+                showToast('Erro ao atualizar status do pedido.', 'error');
+            }
+        }
+
+        // Login Handler
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rawName = userNameInput.value.trim();
+            if (!rawName) return;
+
+            currentUserName = rawName;
+            isEmployee = checkIsEmployee(rawName);
+
+            // Show welcome state
+            welcomeText.textContent = `Bem-vindo, ${currentUserName}`;
+            if (isEmployee) {
+                roleBadge.classList.remove('hidden');
+                openAddProductBtn.classList.remove('hidden');
+            } else {
+                roleBadge.classList.add('hidden');
+                openAddProductBtn.classList.add('hidden');
+            }
+
+            loginScreen.classList.add('hidden');
+            appScreen.classList.remove('hidden');
+            appScreen.classList.add('flex');
+
+            await ensureAuth();
+            startRealtimeSync();
+        });
+
+        // Logout / Switch Name
+        logoutBtn.addEventListener('click', () => {
+            if (unsubProducts) unsubProducts();
+            if (unsubOrders) unsubOrders();
+            userNameInput.value = '';
+            appScreen.classList.add('hidden');
+            appScreen.classList.remove('flex');
+            loginScreen.classList.remove('hidden');
+        });
+
+        // Modal Controls: Add Product
+        function openAddProductModal() {
+            addProductModal.classList.remove('hidden');
+        }
+        function closeAddProductModal() {
+            addProductModal.classList.add('hidden');
+            addProductForm.reset();
+            compressedPhotoData = '';
+            photoPreview.src = '';
+            photoPreview.classList.add('hidden');
+            photoPlaceholder.classList.remove('hidden');
+        }
+
+        openAddProductBtn.addEventListener('click', openAddProductModal);
+        closeAddProductBtn.addEventListener('click', closeAddProductModal);
+        cancelAddProductBtn.addEventListener('click', closeAddProductModal);
+
+        // Handle Gallery Photo Selection
+        if (photoUploadTrigger && productPhotoInput) {
+            photoUploadTrigger.addEventListener('click', () => {
+                productPhotoInput.click();
+            });
+        }
+
+        productPhotoInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                compressedPhotoData = await compressImage(file);
+                photoPreview.src = compressedPhotoData;
+                photoPreview.classList.remove('hidden');
+                photoPlaceholder.classList.add('hidden');
+            } catch (err) {
+                console.error(err);
+                showToast('Não foi possível carregar essa foto.', 'error');
+            }
+        });
+
+        // Submit New Product (Employee Only)
+        addProductForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !isEmployee) return;
+
+            const name = productNameInput.value.trim();
+            const price = productPriceInput.value.trim();
+            const description = productDescInput.value.trim();
+            if (!name || !price) return;
+
+            saveProductBtn.disabled = true;
+            saveProductBtn.textContent = 'Salvando...';
+
+            if (!useCloud) {
+                products.unshift({
+                    id: 'prod-' + Date.now(),
+                    name,
+                    price,
+                    description,
+                    photo: compressedPhotoData || '',
+                    addedBy: currentUserName,
+                    createdAt: new Date().toISOString()
+                });
+                saveLocalData();
+                renderProducts();
+                showToast('Produto adicionado!');
+                closeAddProductModal();
+                saveProductBtn.disabled = false;
+                saveProductBtn.textContent = 'Salvar produto';
+                return;
+            }
+
+            try {
+                const productsRef = collection(db, 'artifacts', appId, 'public', 'data', 'products');
+                await addDoc(productsRef, {
+                    name,
+                    price,
+                    description,
+                    photo: compressedPhotoData || '',
+                    addedBy: currentUserName,
+                    createdAt: new Date().toISOString()
+                });
+                showToast('Produto adicionado e sincronizado!');
+                closeAddProductModal();
+            } catch (err) {
+                console.error('Add product error:', err);
+                showToast('Erro ao salvar produto. Tente uma foto menor.', 'error');
+            } finally {
+                saveProductBtn.disabled = false;
+                saveProductBtn.textContent = 'Salvar produto';
+            }
+        });
+
+        // Modal Controls: Notifications
+        notificationsBtn.addEventListener('click', () => {
+            notificationsModal.classList.remove('hidden');
+        });
+        closeNotificationsBtn.addEventListener('click', () => {
+            notificationsModal.classList.add('hidden');
+        });
+
+        // Close modals on backdrop click
+        addProductModal.addEventListener('click', (e) => {
+            if (e.target === addProductModal) closeAddProductModal();
+        });
+        notificationsModal.addEventListener('click', (e) => {
+            if (e.target === notificationsModal) notificationsModal.classList.add('hidden');
+        });
+    </script>
+</body>
+</html>
