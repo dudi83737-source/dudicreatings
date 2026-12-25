@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chat da Rede — Grupo Central</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0b141a;
+      color: #e9edef;
+      margin: 0;
+    }
+    /* Fundo sutil estilo WhatsApp Dark */
+    .chat-bg {
+      background-color: #0b141a;
+      background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0);
+      background-size: 22px 22px;
+    }
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a3942; border-radius: 9999px; }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-full overflow-hidden">
+
+  <!-- TELA INICIAL: SÓ COLOCAR O NOME -->
+  <div id="loginScreen" class="fixed inset-0 z-50 bg-[#0b141a] flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-[#202c33] border border-[#2a3942] rounded-3xl p-6 shadow-2xl flex flex-col gap-4">
+      <div class="text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-[#00a884] text-[#0b141a] text-2xl font-bold flex items-center justify-center mb-3 shadow-lg">
+          💬
+        </div>
+        <h1 class="text-xl font-bold text-[#e9edef]">Chat da Rede</h1>
+        <p class="text-xs text-[#8696a0] mt-1">Coloque seu nome para entrar direto no Grupo Central e ver quem está online.</p>
+      </div>
+      <div>
+        <label for="loginNameInput" class="block text-xs font-semibold text-[#8696a0] mb-1.5">Seu nome</label>
+        <input id="loginNameInput" type="text" maxlength="24" placeholder="Ex: João"
+          class="w-full bg-[#2a3942] border border-[#374a55] rounded-xl px-4 py-3 text-sm text-[#e9edef] outline-none focus:border-[#00a884]" />
+      </div>
+      <button id="enterChatBtn"
+        class="w-full bg-[#00a884] hover:bg-[#06cf9c] text-[#0b141a] font-bold text-sm py-3 rounded-xl transition cursor-pointer">
+        Entrar no Grupo Central
+      </button>
+      <p class="text-[11px] text-[#8696a0] text-center leading-relaxed">
+        Conecta automaticamente abas/janelas abertas e aparelhos no mesmo canal local.
+      </p>
+    </div>
+  </div>
+
+  <!-- LAYOUT PRINCIPAL (LISTA DE PESSOAS + CHAT CENTRAL) -->
+  <div class="flex flex-1 min-h-0 w-full overflow-hidden">
+
+    <!-- SIDEBAR: GRUPO CENTRAL + PESSOAS ONLINE -->
+    <aside id="peopleSidebar" class="hidden md:flex flex-col w-72 lg:w-80 bg-[#111b21] border-r border-[#2a3942] shrink-0 z-30">
+      <div class="bg-[#202c33] px-4 py-3 border-b border-[#2a3942] flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-[#e9edef]">Pessoas Online</h2>
+          <p id="onlineCountText" class="text-[11px] text-[#00a884]">0 conectados</p>
+        </div>
+        <button id="closeSidebarBtn" class="md:hidden w-8 h-8 rounded-full bg-[#2a3942] text-[#e9edef] flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <!-- Grupo Central fixo -->
+      <div class="p-2 border-b border-[#2a3942]">
+        <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-[#2a3942] border border-[#00a884]/40">
+          <div class="w-10 h-10 rounded-full bg-[#00a884] text-[#0b141a] font-bold flex items-center justify-center text-lg shrink-0">
+            👥
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold text-[#e9edef] truncate">Grupo Central</div>
+            <div class="text-[11px] text-[#aebac1] truncate">Todos falam com todos</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista dinâmica de pessoas online -->
+      <div id="peopleList" class="flex-1 overflow-y-auto p-2 flex flex-col gap-1"></div>
+    </aside>
+
+    <!-- COLUNA DO CHAT -->
+    <div class="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
+
+      <!-- TOPO / HEADER -->
+      <header class="bg-[#202c33] border-b border-[#2a3942] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 shrink-0 z-20">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="openSidebarBtn" title="Ver pessoas online"
+            class="md:hidden w-9 h-9 rounded-full bg-[#2a3942] hover:bg-[#374a55] text-[#e9edef] flex items-center justify-center text-base shrink-0">
+            👥
+          </button>
+          <div class="relative shrink-0">
+            <div id="peerAvatar" class="w-10 h-10 rounded-full bg-[#00a884] text-[#0b141a] font-bold flex items-center justify-center text-base">
+              👥
+            </div>
+            <span id="statusDot" class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#00a884] border-2 border-[#202c33]"></span>
+          </div>
+          <div class="min-w-0">
+            <h1 id="peerNameTitle" class="text-sm sm:text-base font-semibold text-[#e9edef] truncate">Grupo Central</h1>
+            <p id="statusText" class="text-[11px] sm:text-xs text-[#00a884] truncate">Aguardando nome...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="voiceCallBtn" title="Ligação de voz"
+            class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#2a3942] hover:bg-[#374a55] text-[#e9edef] flex items-center justify-center transition text-base">
+            📞
+          </button>
+          <button id="videoCallBtn" title="Ligação de vídeo"
+            class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#2a3942] hover:bg-[#374a55] text-[#e9edef] flex items-center justify-center transition text-base">
+            📹
+          </button>
+        </div>
+      </header>
+
+      <!-- BARRA DE LIGAÇÃO DE VÍDEO / VOZ -->
+      <section id="callOverlay" class="hidden bg-black border-b border-[#2a3942] p-3 flex-col gap-2 shrink-0">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[38dvh] relative">
+          <div class="relative bg-[#14171f] rounded-2xl overflow-hidden aspect-video flex items-center justify-center">
+            <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+            <span id="remoteLabel" class="absolute left-2 bottom-2 bg-black/60 text-[11px] px-2 py-0.5 rounded-lg">Contato</span>
+          </div>
+          <div class="relative bg-[#14171f] rounded-2xl overflow-hidden aspect-video flex items-center justify-center">
+            <video id="localVideo" autoplay muted playsinline class="w-full h-full object-cover -scale-x-100"></video>
+            <span class="absolute left-2 bottom-2 bg-black/60 text-[11px] px-2 py-0.5 rounded-lg">Você</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-center gap-3 pt-1">
+          <button id="toggleMicBtn" class="w-11 h-11 rounded-full bg-[#2a3942] hover:bg-[#374a55] text-lg flex items-center justify-center">🎤</button>
+          <button id="toggleCamBtn" class="w-11 h-11 rounded-full bg-[#2a3942] hover:bg-[#374a55] text-lg flex items-center justify-center">📷</button>
+          <button id="hangupBtn" class="w-11 h-11 rounded-full bg-red-600 hover:bg-red-500 text-white text-lg flex items-center justify-center">✖</button>
+        </div>
+      </section>
+
+      <!-- ÁREA DE MENSAGENS -->
+      <main id="messages" class="chat-bg flex-1 overflow-y-auto px-3 sm:px-6 py-4 flex flex-col gap-2">
+        <div class="self-center max-w-md text-center bg-[#182229] border border-[#2a3942] text-[#8696a0] text-xs px-4 py-2.5 rounded-2xl my-1">
+          <b class="text-[#e9edef]">Grupo Central</b><br>
+          Todo mundo que entrar aparece na lista de pessoas online e já pode mandar mensagem, foto, arquivo e áudio.
+        </div>
+      </main>
+
+      <!-- BARRA DE ENVIO -->
+      <footer class="bg-[#202c33] border-t border-[#2a3942] px-2 sm:px-4 py-2 flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <input id="photoInput" type="file" accept="image/*" class="hidden" />
+        <input id="fileInput" type="file" class="hidden" />
+        <button id="photoBtn" title="Enviar foto"
+          class="w-10 h-10 rounded-full bg-[#2a3942] hover:bg-[#374a55] flex items-center justify-center text-lg shrink-0">
+          🖼️
+        </button>
+        <button id="fileBtn" title="Enviar arquivo"
+          class="w-10 h-10 rounded-full bg-[#2a3942] hover:bg-[#374a55] flex items-center justify-center text-lg shrink-0">
+          📎
+        </button>
+        <button id="audioBtn" title="Gravar áudio"
+          class="w-10 h-10 rounded-full bg-[#2a3942] hover:bg-[#374a55] flex items-center justify-center text-lg shrink-0">
+          🎙️
+        </button>
+        <input id="textInput" type="text" placeholder="Mensagem no Grupo Central..." autocomplete="off"
+          class="flex-1 min-w-0 bg-[#2a3942] border border-[#374a55] rounded-full px-4 py-2.5 text-sm text-[#e9edef] outline-none focus:border-[#00a884]" />
+        <button id="sendBtn" title="Enviar mensagem"
+          class="h-10 px-4 rounded-full bg-[#00a884] hover:bg-[#06cf9c] text-[#0b141a] font-bold text-sm shrink-0 transition">
+          Enviar
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL DE CHAMADA RECEBIDA (substitui confirm) -->
+  <div id="incomingCallModal" class="hidden fixed inset-0 z-50 bg-black/75 items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-[#202c33] border border-[#2a3942] rounded-3xl p-6 text-center flex flex-col gap-4 shadow-2xl">
+      <div class="text-4xl">📞</div>
+      <div>
+        <h3 id="incomingCallerName" class="text-lg font-bold text-[#e9edef]">Alguém</h3>
+        <p id="incomingCallType" class="text-xs text-[#8696a0]">está te ligando...</p>
+      </div>
+      <div class="flex gap-3 justify-center">
+        <button id="rejectCallBtn" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold text-sm py-2.5 rounded-xl">Recusar</button>
+        <button id="acceptCallBtn" class="flex-1 bg-[#00a884] hover:bg-[#06cf9c] text-[#0b141a] font-bold text-sm py-2.5 rounded-xl">Atender</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST DE AVISOS (substitui alert) -->
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[60] bg-[#202c33] border border-[#00a884] text-[#e9edef] text-xs font-medium px-4 py-2.5 rounded-full shadow-xl"></div>
+
+  <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+  import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+  import { getFirestore, collection, doc, setDoc, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+  (async () => {
+    // ===== Estado =====
+    // ID único por aparelho (nunca sobrescrever com currentUser.uid para não confundir dois celulares!)
+    let myId = localStorage.getItem('p2p_wa_device_id');
+    if (!myId) {
+      myId = 'dev-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
+      localStorage.setItem('p2p_wa_device_id', myId);
+    }
+    let myName = localStorage.getItem('p2p_wa_name') || 'Você';
+    let hasEntered = false;
+    let activeChat = { type: 'group', id: 'central', name: 'Grupo Central' };
+    const onlinePeers = new Map();
+    const allMessages = [];
+    const seenMessages = new Set();
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+    let pc = null;
+    let dataChannel = null;
+    let localStream = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let micEnabled = true;
+    let camEnabled = true;
+    let pendingCallOffer = null;
+
+    // Canal local para abas/janelas do mesmo navegador
+    const bc = new BroadcastChannel('chat_rede_grupo_central_v1');
+
+    // ===== Inicialização da Sincronização em Tempo Real =====
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined') return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        startCloudListeners();
+      } catch (err) {
+        console.error('Erro na sincronização:', err);
+      }
+    }
+
+    function getPrivateChatId(idA, idB) {
+      return [idA, idB].sort().join('__');
+    }
+
+    function startCloudListeners() {
+      if (!db || !currentUser) return;
+
+      // Escuta pessoas online no Grupo Central
+      const peersCol = collection(db, 'artifacts', appId, 'public', 'data', 'grupo_central_peers');
+      onSnapshot(peersCol, (snap) => {
+        const now = Date.now();
+        onlinePeers.clear();
+        snap.forEach((docSnap) => {
+          const p = docSnap.data();
+          if (!p || docSnap.id === myId) return;
+          if (now - (p.lastSeen || 0) <= 30000) {
+            onlinePeers.set(docSnap.id, {
+              id: docSnap.id,
+              name: p.name || 'Contato',
+              lastSeen: p.lastSeen || now
+            });
+          }
+        });
+        renderPeopleList();
+      }, (err) => console.error('Erro peers:', err));
+
+      // Escuta mensagens (Grupo Central + Privadas)
+      const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'grupo_central_messages');
+      onSnapshot(msgsCol, (snap) => {
+        let addedAny = false;
+        snap.forEach((docSnap) => {
+          if (!seenMessages.has(docSnap.id)) {
+            seenMessages.add(docSnap.id);
+            allMessages.push({ id: docSnap.id, ...docSnap.data() });
+            addedAny = true;
+          }
+        });
+        if (addedAny) {
+          allMessages.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          renderMessages();
+        }
+      }, (err) => console.error('Erro mensagens:', err));
+    }
+
+    async function publishPresence() {
+      if (!db || !currentUser || !hasEntered) return;
+      try {
+        const peerRef = doc(db, 'artifacts', appId, 'public', 'data', 'grupo_central_peers', myId);
+        await setDoc(peerRef, {
+          name: myName,
+          lastSeen: Date.now()
+        });
+      } catch (err) {
+        console.error('Erro presença:', err);
+      }
+    }
+
+    async function publishMessageToCloud(payload) {
+      if (!db || !currentUser) return;
+      try {
+        const msgsCol = collection(db, 'artifacts', appId, 'public', 'data', 'grupo_central_messages');
+        const targetChatId = activeChat.type === 'group' ? 'central' : getPrivateChatId(myId, activeChat.id);
+        await addDoc(msgsCol, {
+          ...payload,
+          chatId: targetChatId,
+          chatType: activeChat.type,
+          toId: activeChat.type === 'private' ? activeChat.id : 'central',
+          senderId: myId,
+          sender: myName,
+          time: nowTime(),
+          createdAt: Date.now()
+        });
+      } catch (err) {
+        console.error('Erro ao enviar:', err);
+        showToast('Arquivo grande demais para sincronizar.');
+      }
+    }
+
+    // ===== Elementos =====
+    const loginScreen = document.getElementById('loginScreen');
+    const loginNameInput = document.getElementById('loginNameInput');
+    const enterChatBtn = document.getElementById('enterChatBtn');
+    const peopleSidebar = document.getElementById('peopleSidebar');
+    const openSidebarBtn = document.getElementById('openSidebarBtn');
+    const closeSidebarBtn = document.getElementById('closeSidebarBtn');
+    const peopleList = document.getElementById('peopleList');
+    const onlineCountText = document.getElementById('onlineCountText');
+    const peerNameTitle = document.getElementById('peerNameTitle');
+    const peerAvatar = document.getElementById('peerAvatar');
+    const statusText = document.getElementById('statusText');
+    const statusDot = document.getElementById('statusDot');
+    const messagesEl = document.getElementById('messages');
+    const textInput = document.getElementById('textInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const photoBtn = document.getElementById('photoBtn');
+    const photoInput = document.getElementById('photoInput');
+    const fileBtn = document.getElementById('fileBtn');
+    const fileInput = document.getElementById('fileInput');
+    const audioBtn = document.getElementById('audioBtn');
+    const voiceCallBtn = document.getElementById('voiceCallBtn');
+    const videoCallBtn = document.getElementById('videoCallBtn');
+    const callOverlay = document.getElementById('callOverlay');
+    const localVideo = document.getElementById('localVideo');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const remoteLabel = document.getElementById('remoteLabel');
+    const toggleMicBtn = document.getElementById('toggleMicBtn');
+    const toggleCamBtn = document.getElementById('toggleCamBtn');
+    const hangupBtn = document.getElementById('hangupBtn');
+
+    const incomingCallModal = document.getElementById('incomingCallModal');
+    const incomingCallerName = document.getElementById('incomingCallerName');
+    const incomingCallType = document.getElementById('incomingCallType');
+    const acceptCallBtn = document.getElementById('acceptCallBtn');
+    const rejectCallBtn = document.getElementById('rejectCallBtn');
+    const toastEl = document.getElementById('toast');
+
+    loginNameInput.value = myName === 'Você' ? '' : myName;
+
+    // ===== Helpers =====
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 3000);
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function addSystemMessage(text) {
+      const div = document.createElement('div');
+      div.className = 'self-center max-w-md text-center bg-[#182229] border border-[#2a3942] text-[#8696a0] text-xs px-4 py-2 rounded-2xl my-1';
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function addMessage({ sender, text, image, audio, file, isMe, time }) {
+      const wrapper = document.createElement('div');
+      wrapper.className = `flex flex-col max-w-[85%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 shadow-sm ${
+        isMe ? 'self-end bg-[#005c4b] text-[#e9edef] rounded-tr-sm' : 'self-start bg-[#202c33] text-[#e9edef] rounded-tl-sm'
+      }`;
+
+      if (!isMe) {
+        const senderEl = document.createElement('div');
+        senderEl.className = 'text-[11px] font-semibold text-[#00a884] mb-0.5';
+        senderEl.textContent = sender || 'Contato';
+        wrapper.appendChild(senderEl);
+      }
+
+      if (text) {
+        const textEl = document.createElement('div');
+        textEl.className = 'text-sm whitespace-pre-wrap break-words leading-relaxed';
+        textEl.textContent = text;
+        wrapper.appendChild(textEl);
+      }
+
+      if (image) {
+        const img = document.createElement('img');
+        img.src = image;
+        img.alt = 'Foto';
+        img.className = 'mt-1 rounded-xl max-h-64 w-auto object-cover cursor-pointer';
+        img.onclick = () => window.open(image, '_blank');
+        wrapper.appendChild(img);
+      }
+
+      if (audio) {
+        const audioEl = document.createElement('audio');
+        audioEl.controls = true;
+        audioEl.src = audio;
+        audioEl.className = 'mt-1 max-w-full w-56 h-9';
+        wrapper.appendChild(audioEl);
+      }
+
+      if (file && file.data) {
+        const link = document.createElement('a');
+        link.href = file.data;
+        link.download = file.name || 'arquivo';
+        link.className = 'mt-1 flex items-center gap-2 bg-black/20 hover:bg-black/30 px-3 py-2 rounded-xl text-xs underline';
+        link.textContent = `📎 ${file.name || 'arquivo'}`;
+        wrapper.appendChild(link);
+      }
+
+      const timeEl = document.createElement('div');
+      timeEl.className = 'text-[10px] text-[#aebac1] self-end mt-1';
+      timeEl.textContent = time || nowTime();
+      wrapper.appendChild(timeEl);
+
+      messagesEl.appendChild(wrapper);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function handleIncomingMessage(data) {
+      if (!data || data.senderId === myId) return;
+      if (data.type === 'hello') {
+        onlinePeers.set(data.senderId, {
+          id: data.senderId,
+          name: data.sender || 'Contato',
+          lastSeen: Date.now()
+        });
+        renderPeopleList();
+      } else if (data.type === 'chat') {
+        if (!db || !currentUser) {
+          allMessages.push({ ...data, chatId: 'central', createdAt: Date.now() });
+          renderMessages();
+        }
+      }
+    }
+
+    function renderMessages() {
+      messagesEl.innerHTML = '';
+      const currentChatId = activeChat.type === 'group' ? 'central' : getPrivateChatId(myId, activeChat.id);
+
+      const banner = document.createElement('div');
+      banner.className = 'self-center max-w-md text-center bg-[#182229] border border-[#2a3942] text-[#8696a0] text-xs px-4 py-2.5 rounded-2xl my-1';
+      banner.innerHTML = activeChat.type === 'group'
+        ? '<b class="text-[#e9edef]">Grupo Central</b><br>Todo mundo que entrar aparece na lista de pessoas online e já pode mandar mensagem, foto, arquivo e áudio.'
+        : `<b class="text-[#e9edef]">Chat Privado com ${activeChat.name}</b><br>Só vocês dois veem as mensagens desta conversa.`;
+      messagesEl.appendChild(banner);
+
+      const filtered = allMessages.filter((m) => {
+        const msgChatId = m.chatId || 'central';
+        return msgChatId === currentChatId;
+      });
+
+      filtered.forEach((m) => {
+        addMessage({
+          sender: m.sender,
+          text: m.text,
+          image: m.image,
+          audio: m.audio,
+          file: m.file,
+          isMe: m.senderId === myId,
+          time: m.time
+        });
+      });
+    }
+
+    function openChat(type, id, name) {
+      activeChat = { type, id, name };
+      peerNameTitle.textContent = name;
+      peerAvatar.textContent = type === 'group' ? '👥' : (name || 'U').charAt(0).toUpperCase();
+      textInput.placeholder = type === 'group' ? 'Mensagem no Grupo Central...' : `Mensagem privada para ${name}...`;
+      renderMessages();
+      renderPeopleList();
+      if (window.innerWidth < 768) {
+        peopleSidebar.classList.add('hidden');
+        peopleSidebar.classList.remove('flex', 'fixed', 'inset-y-0', 'left-0', 'shadow-2xl');
+      }
+    }
+
+    // ===== Lista de Pessoas Online =====
+    function renderPeopleList() {
+      const now = Date.now();
+      for (const [id, p] of onlinePeers.entries()) {
+        if (now - p.lastSeen > 30000) onlinePeers.delete(id);
+      }
+
+      const total = onlinePeers.size + (hasEntered ? 1 : 0);
+      onlineCountText.textContent = `${total} ${total === 1 ? 'conectado' : 'conectados'}`;
+      if (hasEntered) {
+        statusText.textContent = activeChat.type === 'group'
+          ? `${total} ${total === 1 ? 'pessoa online' : 'pessoas online'} no grupo`
+          : 'Conversa privada';
+      }
+
+      peopleList.innerHTML = '';
+
+      // Item fixo do Grupo Central clicável para voltar do privado
+      const groupRow = document.createElement('button');
+      groupRow.className = `w-full text-left flex items-center gap-3 p-2.5 rounded-xl transition ${
+        activeChat.type === 'group' ? 'bg-[#2a3942] border border-[#00a884]/40' : 'hover:bg-[#202c33]'
+      }`;
+      groupRow.innerHTML = `
+        <div class="w-9 h-9 rounded-full bg-[#00a884] text-[#0b141a] font-bold flex items-center justify-center text-sm shrink-0">👥</div>
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-semibold text-[#e9edef] truncate">Grupo Central</div>
+          <div class="text-[10px] text-[#aebac1] truncate">Todos falam com todos</div>
+        </div>`;
+      groupRow.onclick = () => openChat('group', 'central', 'Grupo Central');
+      peopleList.appendChild(groupRow);
+
+      if (hasEntered) {
+        const meDiv = document.createElement('div');
+        meDiv.className = 'flex items-center gap-3 p-2.5 rounded-xl bg-[#182229]';
+        meDiv.innerHTML = `
+          <div class="relative shrink-0">
+            <div class="w-9 h-9 rounded-full bg-[#00a884] text-[#0b141a] font-bold flex items-center justify-center text-sm">${myName.charAt(0).toUpperCase()}</div>
+            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#00a884] border-2 border-[#182229]"></span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium text-[#e9edef] truncate">${myName} <span class="text-[10px] text-[#00a884]">(você)</span></div>
+            <div class="text-[10px] text-[#8696a0] font-mono truncate">${myId}</div>
+          </div>`;
+        peopleList.appendChild(meDiv);
+      }
+
+      for (const p of onlinePeers.values()) {
+        const isSelected = activeChat.type === 'private' && activeChat.id === p.id;
+        const row = document.createElement('button');
+        row.className = `w-full text-left flex items-center gap-3 p-2.5 rounded-xl transition ${
+          isSelected ? 'bg-[#2a3942] border border-[#00a884]/40' : 'hover:bg-[#202c33]'
+        }`;
+        row.innerHTML = `
+          <div class="relative shrink-0">
+            <div class="w-9 h-9 rounded-full bg-[#374a55] text-[#e9edef] font-bold flex items-center justify-center text-sm">${(p.name || 'U').charAt(0).toUpperCase()}</div>
+            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#00a884] border-2 border-[#111b21]"></span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium text-[#e9edef] truncate">${p.name || 'Sem nome'}</div>
+            <div class="text-[10px] text-[#00a884] truncate">Toque para chat privado</div>
+          </div>`;
+        row.onclick = () => openChat('private', p.id, p.name || 'Contato');
+        peopleList.appendChild(row);
+      }
+
+      if (onlinePeers.size === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'text-center text-[11px] text-[#8696a0] px-3 py-6';
+        empty.textContent = 'Mais ninguém conectado ainda. Assim que alguém entrar, aparece aqui automaticamente.';
+        peopleList.appendChild(empty);
+      }
+    }
+
+    function enterChat() {
+      const name = loginNameInput.value.trim();
+      if (!name) {
+        showToast('Digite seu nome para entrar!');
+        loginNameInput.focus();
+        return;
+      }
+      myName = name;
+      localStorage.setItem('p2p_wa_name', myName);
+      hasEntered = true;
+      loginScreen.classList.add('hidden');
+      sendPayload({ type: 'hello' });
+      publishPresence();
+      renderPeopleList();
+      addSystemMessage(`${myName} entrou no Grupo Central.`);
+    }
+
+    enterChatBtn.onclick = enterChat;
+    loginNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') enterChat();
+    });
+
+    openSidebarBtn.onclick = () => {
+      peopleSidebar.classList.remove('hidden');
+      peopleSidebar.classList.add('flex', 'fixed', 'inset-y-0', 'left-0', 'shadow-2xl');
+    };
+    closeSidebarBtn.onclick = () => {
+      peopleSidebar.classList.add('hidden');
+      peopleSidebar.classList.remove('flex', 'fixed', 'inset-y-0', 'left-0', 'shadow-2xl');
+    };
+
+    // ===== Envio Unificado (WebRTC + BroadcastChannel) =====
+    function sendPayload(payload) {
+      const full = { ...payload, senderId: myId, sender: myName, time: nowTime() };
+      const json = JSON.stringify(full);
+
+      if (dataChannel && dataChannel.readyState === 'open') {
+        const CHUNK_SIZE = 48000;
+        if (json.length > CHUNK_SIZE) {
+          const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          const total = Math.ceil(json.length / CHUNK_SIZE);
+          for (let i = 0; i < total; i++) {
+            dataChannel.send(JSON.stringify({
+              __chunk: true, id: msgId, index: i, total,
+              data: json.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE)
+            }));
+          }
+        } else {
+          dataChannel.send(json);
+        }
+      }
+
+      bc.postMessage(full);
+      if (payload.type === 'chat') {
+        publishMessageToCloud(payload);
+      }
+    }
+
+    bc.onmessage = (e) => handleIncomingMessage(e.data);
+
+    setInterval(() => {
+      if (hasEntered) {
+        sendPayload({ type: 'hello' });
+        publishPresence();
+      }
+      renderPeopleList();
+    }, 3000);
+
+    // ===== Envio de Mensagem, Foto, Arquivo e Áudio =====
+    function sendText() {
+      const text = textInput.value.trim();
+      if (!text) return;
+      textInput.value = '';
+      if (!db || !currentUser) {
+        addMessage({ sender: myName, text, isMe: true });
+      }
+      sendPayload({ type: 'chat', text });
+    }
+    sendBtn.onclick = sendText;
+    textInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); }
+    });
+
+    photoBtn.onclick = () => photoInput.click();
+    photoInput.onchange = () => {
+      const file = photoInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (!db || !currentUser) {
+          addMessage({ sender: myName, image: reader.result, isMe: true });
+        }
+        sendPayload({ type: 'chat', image: reader.result });
+      };
+      reader.readAsDataURL(file);
+      photoInput.value = '';
+    };
+
+    fileBtn.onclick = () => fileInput.click();
+    fileInput.onchange = () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const fObj = { name: file.name, data: reader.result };
+        if (!db || !currentUser) {
+          addMessage({ sender: myName, file: fObj, isMe: true });
+        }
+        sendPayload({ type: 'chat', file: fObj });
+      };
+      reader.readAsDataURL(file);
+      fileInput.value = '';
+    };
+
+    audioBtn.onclick = async () => {
+      if (!isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = (e) => e.data.size > 0 && audioChunks.push(e.data);
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(audioChunks, { type: 'audio/webm' });
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (!db || !currentUser) {
+                addMessage({ sender: myName, audio: reader.result, isMe: true });
+              }
+              sendPayload({ type: 'chat', audio: reader.result });
+            };
+            reader.readAsDataURL(blob);
+            stream.getTracks().forEach(t => t.stop());
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          audioBtn.classList.add('bg-red-600');
+          audioBtn.textContent = '⏹';
+        } catch {
+          showToast('Permissão de microfone negada.');
+        }
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        audioBtn.classList.remove('bg-red-600');
+        audioBtn.textContent = '🎙️';
+      }
+    };
+
+    // ===== Ligações de Voz e Vídeo =====
+    async function startMedia(withVideo) {
+      if (localStream) localStream.getTracks().forEach(t => t.stop());
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: withVideo ? { facingMode: 'user' } : false
+      });
+      localVideo.srcObject = localStream;
+      callOverlay.classList.remove('hidden');
+      callOverlay.classList.add('flex');
+      micEnabled = true;
+      camEnabled = withVideo;
+      toggleMicBtn.textContent = '🎤';
+      toggleCamBtn.textContent = withVideo ? '📷' : '🚫';
+    }
+
+    async function startCall(withVideo) {
+      if (!pc || pc.connectionState !== 'connected') {
+        showToast('Para ligar em rede local, é preciso conexão direta ativa.');
+        return;
+      }
+      try {
+        await startMedia(withVideo);
+        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        sendPayload({ type: 'call-offer', video: withVideo, sdp: pc.localDescription });
+      } catch {
+        showToast('Erro ao acessar câmera/microfone.');
+      }
+    }
+
+    function endCall(notify = true) {
+      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+      localVideo.srcObject = null;
+      remoteVideo.srcObject = null;
+      callOverlay.classList.add('hidden');
+      callOverlay.classList.remove('flex');
+      if (notify) sendPayload({ type: 'call-end' });
+    }
+
+    acceptCallBtn.onclick = async () => {
+      incomingCallModal.classList.add('hidden');
+      incomingCallModal.classList.remove('flex');
+      if (!pendingCallOffer || !pc) return;
+      remoteLabel.textContent = pendingCallOffer.sender || 'Contato';
+      await startMedia(pendingCallOffer.video);
+      localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+      await pc.setRemoteDescription(new RTCSessionDescription(pendingCallOffer.sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendPayload({ type: 'call-answer', sdp: pc.localDescription });
+      pendingCallOffer = null;
+    };
+    rejectCallBtn.onclick = () => {
+      incomingCallModal.classList.add('hidden');
+      incomingCallModal.classList.remove('flex');
+      pendingCallOffer = null;
+      sendPayload({ type: 'call-end' });
+    };
+
+    voiceCallBtn.onclick = () => startCall(false);
+    videoCallBtn.onclick = () => startCall(true);
+    hangupBtn.onclick = () => endCall(true);
+    toggleMicBtn.onclick = () => {
+      if (!localStream) return;
+      micEnabled = !micEnabled;
+      localStream.getAudioTracks().forEach(t => t.enabled = micEnabled);
+      toggleMicBtn.textContent = micEnabled ? '🎤' : '🔇';
+    };
+    toggleCamBtn.onclick = () => {
+      if (!localStream) return;
+      camEnabled = !camEnabled;
+      localStream.getVideoTracks().forEach(t => t.enabled = camEnabled);
+      toggleCamBtn.textContent = camEnabled ? '📷' : '🚫';
+    };
+
+    // Inicia sincronização automática
+    initCloudSync();
+  })();
+  </script>
+</body>
+</html>
